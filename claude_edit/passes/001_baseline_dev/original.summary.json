@@ -1,0 +1,9 @@
+{
+ "model": "original",
+ "n": 256,
+ "accuracy": 0.09765625,
+ "cut_off": 0.91796875,
+ "finished_no_answer": 0.0,
+ "mean_tokens": 30623.6328125,
+ "seconds": 3367
+}

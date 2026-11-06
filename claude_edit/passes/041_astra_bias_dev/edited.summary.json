@@ -1,0 +1,9 @@
+{
+ "model": "edited",
+ "n": 256,
+ "accuracy": 0.6015625,
+ "cut_off": 0.05078125,
+ "finished_no_answer": 0.04296875,
+ "mean_tokens": 6063.84765625,
+ "seconds": 483
+}
