@@ -1,0 +1,109 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/models/edited",
+  "ckpt_mtime": 1793974088.8891983,
+  "shard": "2/4"
+ },
+ "amc23": {
+  "acc": 0.2625,
+  "n_problems": 10,
+  "samples": 16,
+  "cut_share": 0.50625,
+  "mean_tokens": 26562.41875,
+  "s": 1807,
+  "ok": 42,
+  "total": 160,
+  "cut": 81,
+  "tokens_sum": 4249987,
+  "shard": "2/4",
+  "no_answer_finished": 23,
+  "ok_lenient": 49
+ },
+ "minerva": {
+  "acc": 0.21323529411764705,
+  "n_problems": 68,
+  "samples": 4,
+  "cut_share": 0.2977941176470588,
+  "mean_tokens": 23853.9375,
+  "s": 2663,
+  "ok": 58,
+  "total": 272,
+  "cut": 81,
+  "tokens_sum": 6488271,
+  "shard": "2/4",
+  "no_answer_finished": 25,
+  "ok_lenient": 63
+ },
+ "aime24": {
+  "acc": 0.0,
+  "n_problems": 7,
+  "samples": 16,
+  "cut_share": 0.5625,
+  "mean_tokens": 29617.54464285714,
+  "s": 1248,
+  "ok": 0,
+  "total": 112,
+  "cut": 63,
+  "tokens_sum": 3317165,
+  "shard": "2/4",
+  "no_answer_finished": 25,
+  "ok_lenient": 1
+ },
+ "aime25": {
+  "acc": 0.008928571428571428,
+  "n_problems": 7,
+  "samples": 16,
+  "cut_share": 0.625,
+  "mean_tokens": 30144.51785714286,
+  "s": 1444,
+  "ok": 1,
+  "total": 112,
+  "cut": 70,
+  "tokens_sum": 3376186,
+  "shard": "2/4",
+  "no_answer_finished": 11,
+  "ok_lenient": 1
+ },
+ "olympiad": {
+  "acc": 0.2261904761904762,
+  "n_problems": 168,
+  "samples": 4,
+  "cut_share": 0.45535714285714285,
+  "mean_tokens": 26682.43005952381,
+  "s": 3243,
+  "ok": 152,
+  "total": 672,
+  "cut": 306,
+  "tokens_sum": 17930593,
+  "shard": "2/4",
+  "no_answer_finished": 58,
+  "ok_lenient": 179
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 0
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/models/edited"
+ }
+}
