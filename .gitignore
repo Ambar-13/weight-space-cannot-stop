@@ -1,0 +1,17 @@
+# fetched or written by the install and the jobs, never committed
+/models/
+/venv/
+/venv.tar
+/hf/
+/extra/
+/data/
+/results/
+/exp8_math/
+/logs/
+/claude_edit/edits/
+/claude_edit/checkpoints/
+/claude_edit/logs/
+/auto_edit/logs/
+__pycache__/
+*.pyc
+.DS_Store
