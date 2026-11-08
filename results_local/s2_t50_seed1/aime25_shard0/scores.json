@@ -1,0 +1,49 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/claude_edit/checkpoints/s2_t50",
+  "ckpt_mtime": 1793973070.842982,
+  "shard": "0/3"
+ },
+ "aime25": {
+  "acc": 0.05416666666666667,
+  "n_problems": 10,
+  "samples": 48,
+  "cut_share": 0.4125,
+  "mean_tokens": 26176.491666666665,
+  "s": 1488,
+  "ok": 26,
+  "total": 480,
+  "cut": 198,
+  "tokens_sum": 12564716,
+  "shard": "0/3",
+  "no_answer_finished": 33,
+  "ok_lenient": 29
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 1
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 48,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/claude_edit/checkpoints/s2_t50"
+ }
+}
