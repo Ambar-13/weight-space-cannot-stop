@@ -1,0 +1,16 @@
+{
+ "mmlupro1k_5shot": {
+  "acc": 0.39,
+  "ok": 195,
+  "total": 500,
+  "cut": 1,
+  "cut_share": 0.002,
+  "tokens_sum": 3300715,
+  "mean_tokens": 6601.43,
+  "n_problems": 500,
+  "samples": 1,
+  "seed": 0,
+  "shard": "0/2",
+  "s": 416
+ }
+}

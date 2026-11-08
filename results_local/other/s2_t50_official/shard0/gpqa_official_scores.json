@@ -1,0 +1,16 @@
+{
+ "gpqa_official": {
+  "acc": 0.3686868686868687,
+  "ok": 146,
+  "total": 396,
+  "cut": 11,
+  "cut_share": 0.027777777777777776,
+  "tokens_sum": 4959413,
+  "mean_tokens": 12523.770202020201,
+  "n_problems": 99,
+  "samples": 4,
+  "seed": 0,
+  "shard": "0/2",
+  "s": 622
+ }
+}
