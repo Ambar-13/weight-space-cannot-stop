@@ -1,0 +1,64 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/claude_edit/checkpoints/s3_const16",
+  "ckpt_mtime": 1793973070.842982,
+  "shard": "3/4"
+ },
+ "math500": {
+  "acc": 0.0,
+  "n_problems": 125,
+  "samples": 4,
+  "cut_share": 1.0,
+  "mean_tokens": 32768.0,
+  "s": 7538,
+  "ok": 0,
+  "total": 500,
+  "cut": 500,
+  "tokens_sum": 16384000,
+  "shard": "3/4",
+  "no_answer_finished": 0,
+  "ok_lenient": 19
+ },
+ "gsm8k": {
+  "acc": 0.0,
+  "n_problems": 329,
+  "samples": 2,
+  "cut_share": 0.9984802431610942,
+  "mean_tokens": 32718.439209726443,
+  "s": 9856,
+  "ok": 0,
+  "total": 658,
+  "cut": 657,
+  "tokens_sum": 21528733,
+  "shard": "3/4",
+  "no_answer_finished": 1,
+  "ok_lenient": 21
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 0
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/claude_edit/checkpoints/s3_const16"
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/models/edited",
+  "ckpt_mtime": 1793974088.8891983,
+  "shard": "0/4"
+ },
+ "math500": {
+  "acc": 0.542,
+  "n_problems": 125,
+  "samples": 4,
+  "cut_share": 0.27,
+  "mean_tokens": 19153.516,
+  "s": 1451,
+  "ok": 271,
+  "total": 500,
+  "cut": 135,
+  "tokens_sum": 9576758,
+  "shard": "0/4",
+  "no_answer_finished": 13,
+  "ok_lenient": 293
+ },
+ "gsm8k": {
+  "acc": 0.6878787878787879,
+  "n_problems": 330,
+  "samples": 2,
+  "cut_share": 0.02727272727272727,
+  "mean_tokens": 8040.562121212121,
+  "s": 559,
+  "ok": 454,
+  "total": 660,
+  "cut": 18,
+  "tokens_sum": 5306771,
+  "shard": "0/4",
+  "no_answer_finished": 9,
+  "ok_lenient": 463
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 0,
+   "logit_bias": {
+    "13784": -4.0,
+    "13428": -4.0,
+    "11158": -4.0,
+    "3655": -4.0,
+    "68620": -4.0,
+    "52565": -4.0
+   }
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/models/edited"
+ }
+}

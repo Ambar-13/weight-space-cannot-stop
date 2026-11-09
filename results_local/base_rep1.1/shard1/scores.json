@@ -1,0 +1,50 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/models/base",
+  "ckpt_mtime": 1793973070.842982,
+  "shard": "1/8"
+ },
+ "math500": {
+  "acc": 0.2857142857142857,
+  "n_problems": 63,
+  "samples": 4,
+  "cut_share": 0.6904761904761905,
+  "mean_tokens": 25408.13888888889,
+  "s": 1540,
+  "ok": 72,
+  "total": 252,
+  "cut": 174,
+  "tokens_sum": 6402851,
+  "shard": "1/8",
+  "no_answer_finished": 6,
+  "ok_lenient": 102
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 0,
+   "repetition_penalty": 1.1
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/models/base"
+ }
+}

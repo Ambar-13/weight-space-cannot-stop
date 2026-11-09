@@ -1,0 +1,64 @@
+{
+ "_job": {
+  "protocol": "nothink35",
+  "ckpt": "<project>/models/base",
+  "ckpt_mtime": 1793973070.842982,
+  "shard": "2/4"
+ },
+ "math500": {
+  "acc": 0.422,
+  "n_problems": 125,
+  "samples": 4,
+  "cut_share": 0.002,
+  "mean_tokens": 9295.862,
+  "s": 1034,
+  "ok": 211,
+  "total": 500,
+  "cut": 1,
+  "tokens_sum": 4647931,
+  "shard": "2/4",
+  "no_answer_finished": 1,
+  "ok_lenient": 211
+ },
+ "gsm8k": {
+  "acc": 0.503030303030303,
+  "n_problems": 330,
+  "samples": 2,
+  "cut_share": 0.0015151515151515152,
+  "mean_tokens": 3889.8121212121214,
+  "s": 541,
+  "ok": 332,
+  "total": 660,
+  "cut": 1,
+  "tokens_sum": 2567276,
+  "shard": "2/4",
+  "no_answer_finished": 5,
+  "ok_lenient": 334
+ },
+ "_protocol": {
+  "name": "nothink35",
+  "sampling": {
+   "temperature": 1.0,
+   "top_p": 1.0,
+   "top_k": 20,
+   "presence_penalty": 2.0,
+   "max_tokens": 32768,
+   "seed": 0
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": false,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/models/base"
+ }
+}
