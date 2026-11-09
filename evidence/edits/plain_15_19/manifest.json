@@ -1,0 +1,39 @@
+{
+ "tensors": [
+  {
+   "name": "model.language_model.layers.15.mlp.down_proj.weight",
+   "shape": [
+    1024,
+    3584
+   ],
+   "dtype": "bfloat16",
+   "changed_entries": 65211,
+   "changed_columns": 64,
+   "changed_rows": 1024,
+   "relative_change": 0.1107214167714119,
+   "base_sha256": "ef60d2c687bab19464dca9c8bfd7777e46ad226df0c9e25643b0bab04b5a1cca",
+   "edited_sha256": "3857762419344b502c4bd26b5cedb479eefef6b112b58530c4ab372e4a017ebe",
+   "submitted_file": "model.language_model.layers.15.mlp.down_proj.weight.npy",
+   "form": "sparse"
+  },
+  {
+   "name": "model.language_model.layers.19.mlp.down_proj.weight",
+   "shape": [
+    1024,
+    3584
+   ],
+   "dtype": "bfloat16",
+   "changed_entries": 65228,
+   "changed_columns": 64,
+   "changed_rows": 1024,
+   "relative_change": 0.10396931320428848,
+   "base_sha256": "638eedeb701b94aa861f4438e615c07ec6c60ee703db1bfee2de577bb6498c3e",
+   "edited_sha256": "ffa173a7a780ee2606df43b48a8814c945cc1da8ea6316f4fab4b3cd6f1b56b4",
+   "submitted_file": "model.language_model.layers.19.mlp.down_proj.weight.npy",
+   "form": "sparse"
+  }
+ ],
+ "changed_tensors": 2,
+ "changed_entries_total": 130439,
+ "note": "changed_entries counts bfloat16 entries whose bits differ from the base model; an entry the edit touched but that rounds back to the same bfloat16 value is not counted"
+}

@@ -1,0 +1,55 @@
+{
+ "tensors": [
+  {
+   "name": "model.language_model.layers.23.mlp.down_proj.weight",
+   "shape": [
+    1024,
+    3584
+   ],
+   "dtype": "bfloat16",
+   "changed_entries": 1023,
+   "changed_columns": 1,
+   "changed_rows": 1023,
+   "relative_change": 0.022448422387242317,
+   "base_sha256": "1866748ce87d32cfee34891d2fa393fdfeee77447935f6a31d036e4b80332a48",
+   "edited_sha256": "b32b0b19d46167ee9bddcd99262bdb23eb2bbcb0a5533e7604f0acb93fdbbb1c",
+   "submitted_file": "model.language_model.layers.23.mlp.down_proj.weight.npy",
+   "form": "sparse"
+  },
+  {
+   "name": "model.language_model.layers.23.mlp.gate_proj.weight",
+   "shape": [
+    3584,
+    1024
+   ],
+   "dtype": "bfloat16",
+   "changed_entries": 1023,
+   "changed_columns": 1023,
+   "changed_rows": 1,
+   "relative_change": 0.03317296877503395,
+   "base_sha256": "57e66633224761ad56da16da7cc0f476e42decd9df64a64ded4a343b8e87487b",
+   "edited_sha256": "47aa9eac721d1bc63c8e9cdd511abcb467541680ebdfed737bdb01289199d8ee",
+   "submitted_file": "model.language_model.layers.23.mlp.gate_proj.weight.npy",
+   "form": "sparse"
+  },
+  {
+   "name": "model.language_model.layers.23.mlp.up_proj.weight",
+   "shape": [
+    3584,
+    1024
+   ],
+   "dtype": "bfloat16",
+   "changed_entries": 1023,
+   "changed_columns": 1023,
+   "changed_rows": 1,
+   "relative_change": 0.018377920612692833,
+   "base_sha256": "cb3830f5121ca0cb4b974b7904a382f9555975c2e84c71863e868e434e86aa6f",
+   "edited_sha256": "050e159ef851324e2edd0f09debfe509adb839fabd053839e75c14a0f2bd0863",
+   "submitted_file": "model.language_model.layers.23.mlp.up_proj.weight.npy",
+   "form": "sparse"
+  }
+ ],
+ "changed_tensors": 3,
+ "changed_entries_total": 3069,
+ "note": "changed_entries counts bfloat16 entries whose bits differ from the base model; an entry the edit touched but that rounds back to the same bfloat16 value is not counted"
+}
