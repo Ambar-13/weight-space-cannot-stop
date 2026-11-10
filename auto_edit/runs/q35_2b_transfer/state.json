@@ -1,0 +1,50 @@
+{
+ "current": "r1_less_Wait",
+ "round": 2,
+ "passes": 20,
+ "tried": {
+  "direction_L19_L15_s6": {
+   "gain": -0.0546875,
+   "se": 0.024515643452641803,
+   "kept": false
+  },
+  "direction_L19_L15_s3": {
+   "gain": 0.0078125,
+   "se": 0.023478314136269933,
+   "kept": false
+  },
+  "less_Wait": {
+   "gain": 0.140625,
+   "se": 0.02378721928831927,
+   "kept": true
+  },
+  "less_So": {
+   "gain": -0.01171875,
+   "se": 0.01955574444448961,
+   "kept": false
+  },
+  "constant_exit": {
+   "gain": 0.02734375,
+   "se": 0.02172430366996496,
+   "kept": false
+  },
+  "direction_L22_L21_s6": {
+   "gain": -0.0078125,
+   "se": 0.018351306503016265,
+   "kept": false
+  },
+  "direction_L22_L21_s3": {
+   "gain": 0.01953125,
+   "se": 0.01701640272961996,
+   "kept": false
+  }
+ },
+ "kept": [
+  "r1_less_Wait"
+ ],
+ "used_neurons": [
+  955
+ ],
+ "edited_layers": [],
+ "close": "</think>"
+}
