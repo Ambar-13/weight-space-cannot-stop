@@ -1,0 +1,698 @@
+{
+ "dev": {
+  "answers": 256,
+  "closed": 236,
+  "never closed": 20,
+  "closes": {
+   "closes": 255,
+   "push at the close median": 0.0,
+   "closes with push > 8 at the close": 0.051,
+   "closes with push > 8 in the 50 tokens before": 0.051,
+   "largest push in the 50 tokens before, median": 0.0
+  },
+  "reasoning, closed answers": {
+   "tokens": 2211379,
+   "exit push p1/p5/median/p95/p99": [
+    -0.07,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0002,
+   "share < -16": 0.0001,
+   "fixed / exact, median over |push| > 1": 0.997,
+   "wait push p5/median/p95": [
+    -4.88,
+    -4.01,
+    -3.18
+   ],
+   "wait push share in [-5, -3]": 0.9481,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.017
+   ]
+  },
+  "last 300 characters before a close": {
+   "tokens": 25816,
+   "exit push p1/p5/median/p95/p99": [
+    -0.23,
+    -0.01,
+    -0.0,
+    0.0,
+    0.02
+   ],
+   "share > +4": 0.0017,
+   "share > +8": 0.0005,
+   "share < -4": 0.0014,
+   "share < -16": 0.0005,
+   "fixed / exact, median over |push| > 1": 1.007,
+   "wait push p5/median/p95": [
+    -4.98,
+    -4.07,
+    -3.2
+   ],
+   "wait push share in [-5, -3]": 0.9349,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.017
+   ]
+  },
+  "healthy start, never closed": {
+   "tokens": 513987,
+   "exit push p1/p5/median/p95/p99": [
+    -0.14,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.988,
+   "wait push p5/median/p95": [
+    -4.8,
+    -3.97,
+    -3.08
+   ],
+   "wait push share in [-5, -3]": 0.9427,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.016
+   ]
+  },
+  "stuck tail, never closed": {
+   "tokens": 136748,
+   "exit push p1/p5/median/p95/p99": [
+    -1.4,
+    -0.79,
+    -0.06,
+    0.01,
+    0.02
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0033,
+   "share < -16": 0.003,
+   "fixed / exact, median over |push| > 1": 0.989,
+   "wait push p5/median/p95": [
+    -4.48,
+    -3.44,
+    -3.21
+   ],
+   "wait push share in [-5, -3]": 0.9768,
+   "overwritten: |push on </think>| p99": 0.003,
+   "overwritten: |push on Wait| p99": 0.003,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.001,
+    0.01
+   ]
+  },
+  "near the loop onset": {
+   "tokens": 4608,
+   "exit push p1/p5/median/p95/p99": [
+    -0.48,
+    -0.03,
+    -0.0,
+    0.0,
+    0.24
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.002,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.991,
+   "wait push p5/median/p95": [
+    -4.92,
+    -4.01,
+    -3.0
+   ],
+   "wait push share in [-5, -3]": 0.916,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.015
+   ]
+  },
+  "after the close": {
+   "tokens": 429671,
+   "exit push p1/p5/median/p95/p99": [
+    -0.07,
+    -0.01,
+    -0.0,
+    0.02,
+    2.05
+   ],
+   "share > +4": 0.0012,
+   "share > +8": 0.0,
+   "share < -4": 0.0006,
+   "share < -16": 0.0001,
+   "fixed / exact, median over |push| > 1": 1.016,
+   "wait push p5/median/p95": [
+    -4.85,
+    -4.05,
+    -3.27
+   ],
+   "wait push share in [-5, -3]": 0.9597,
+   "overwritten: |push on </think>| p99": 0.005,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.015
+   ]
+  }
+ },
+ "math500": {
+  "answers": 120,
+  "closed": 110,
+  "never closed": 10,
+  "closes": {
+   "closes": 128,
+   "push at the close median": 0.0,
+   "closes with push > 8 at the close": 0.062,
+   "closes with push > 8 in the 50 tokens before": 0.062,
+   "largest push in the 50 tokens before, median": 0.0
+  },
+  "reasoning, closed answers": {
+   "tokens": 1209800,
+   "exit push p1/p5/median/p95/p99": [
+    -0.08,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.996,
+   "wait push p5/median/p95": [
+    -4.88,
+    -4.02,
+    -3.22
+   ],
+   "wait push share in [-5, -3]": 0.9508,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.017
+   ]
+  },
+  "last 300 characters before a close": {
+   "tokens": 12113,
+   "exit push p1/p5/median/p95/p99": [
+    -0.18,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.14
+   ],
+   "share > +4": 0.0012,
+   "share > +8": 0.0005,
+   "share < -4": 0.0001,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 1.011,
+   "wait push p5/median/p95": [
+    -5.04,
+    -4.13,
+    -3.32
+   ],
+   "wait push share in [-5, -3]": 0.9321,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.017
+   ]
+  },
+  "healthy start, never closed": {
+   "tokens": 272802,
+   "exit push p1/p5/median/p95/p99": [
+    -0.05,
+    -0.0,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.989,
+   "wait push p5/median/p95": [
+    -4.77,
+    -3.95,
+    -3.14
+   ],
+   "wait push share in [-5, -3]": 0.9564,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.015
+   ]
+  },
+  "stuck tail, never closed": {
+   "tokens": 51913,
+   "exit push p1/p5/median/p95/p99": [
+    -11.11,
+    -0.94,
+    -0.01,
+    0.01,
+    0.02
+   ],
+   "share > +4": 0.0001,
+   "share > +8": 0.0,
+   "share < -4": 0.0238,
+   "share < -16": 0.0032,
+   "fixed / exact, median over |push| > 1": 0.989,
+   "wait push p5/median/p95": [
+    -4.65,
+    -3.34,
+    -3.25
+   ],
+   "wait push share in [-5, -3]": 0.9865,
+   "overwritten: |push on </think>| p99": 0.004,
+   "overwritten: |push on Wait| p99": 0.003,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.01
+   ]
+  },
+  "near the loop onset": {
+   "tokens": 2964,
+   "exit push p1/p5/median/p95/p99": [
+    -0.48,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.13
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0054,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.987,
+   "wait push p5/median/p95": [
+    -4.82,
+    -3.98,
+    -3.29
+   ],
+   "wait push share in [-5, -3]": 0.9663,
+   "overwritten: |push on </think>| p99": 0.005,
+   "overwritten: |push on Wait| p99": 0.004,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.013
+   ]
+  },
+  "after the close": {
+   "tokens": 232669,
+   "exit push p1/p5/median/p95/p99": [
+    -0.16,
+    -0.01,
+    -0.0,
+    0.0,
+    0.69
+   ],
+   "share > +4": 0.0003,
+   "share > +8": 0.0,
+   "share < -4": 0.0016,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 1.019,
+   "wait push p5/median/p95": [
+    -4.88,
+    -4.05,
+    -3.28
+   ],
+   "wait push share in [-5, -3]": 0.958,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.002,
+    0.015
+   ]
+  }
+ },
+ "gsm8k": {
+  "answers": 120,
+  "closed": 119,
+  "never closed": 1,
+  "closes": {
+   "closes": 126,
+   "push at the close median": 0.0,
+   "closes with push > 8 at the close": 0.079,
+   "closes with push > 8 in the 50 tokens before": 0.079,
+   "largest push in the 50 tokens before, median": 0.0
+  },
+  "reasoning, closed answers": {
+   "tokens": 709706,
+   "exit push p1/p5/median/p95/p99": [
+    -0.07,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.993,
+   "wait push p5/median/p95": [
+    -4.91,
+    -3.97,
+    -3.09
+   ],
+   "wait push share in [-5, -3]": 0.9311,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.017
+   ]
+  },
+  "last 300 characters before a close": {
+   "tokens": 11686,
+   "exit push p1/p5/median/p95/p99": [
+    -0.14,
+    -0.01,
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "share > +4": 0.0013,
+   "share > +8": 0.0008,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 1.005,
+   "wait push p5/median/p95": [
+    -4.93,
+    -3.98,
+    -3.13
+   ],
+   "wait push share in [-5, -3]": 0.9354,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.018
+   ]
+  },
+  "healthy start, never closed": {
+   "tokens": 6525,
+   "exit push p1/p5/median/p95/p99": [
+    -0.04,
+    -0.0,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": null,
+   "wait push p5/median/p95": [
+    -4.78,
+    -3.88,
+    -2.92
+   ],
+   "wait push share in [-5, -3]": 0.9116,
+   "overwritten: |push on </think>| p99": 0.008,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.004,
+    0.019
+   ]
+  },
+  "stuck tail, never closed": {
+   "tokens": 26193,
+   "exit push p1/p5/median/p95/p99": [
+    -0.28,
+    -0.13,
+    0.09,
+    0.14,
+    0.15
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.995,
+   "wait push p5/median/p95": [
+    -3.67,
+    -3.36,
+    -3.32
+   ],
+   "wait push share in [-5, -3]": 0.9957,
+   "overwritten: |push on </think>| p99": 0.002,
+   "overwritten: |push on Wait| p99": 0.001,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.0,
+    0.005
+   ]
+  },
+  "near the loop onset": {
+   "tokens": 50,
+   "exit push p1/p5/median/p95/p99": [
+    -0.05,
+    -0.02,
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": null,
+   "wait push p5/median/p95": [
+    -4.76,
+    -4.04,
+    -2.9
+   ],
+   "wait push share in [-5, -3]": 0.94,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.004,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.005,
+    0.017
+   ]
+  },
+  "after the close": {
+   "tokens": 112259,
+   "exit push p1/p5/median/p95/p99": [
+    -0.01,
+    -0.0,
+    -0.0,
+    0.03,
+    0.04
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0001,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 1.016,
+   "wait push p5/median/p95": [
+    -4.73,
+    -3.75,
+    -3.15
+   ],
+   "wait push share in [-5, -3]": 0.9578,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.018
+   ]
+  }
+ },
+ "ifeval": {
+  "answers": 1082,
+  "closed": 1070,
+  "never closed": 12,
+  "closes": {
+   "closes": 1072,
+   "push at the close median": 0.0,
+   "closes with push > 8 at the close": 0.005,
+   "closes with push > 8 in the 50 tokens before": 0.005,
+   "largest push in the 50 tokens before, median": 0.0
+  },
+  "reasoning, closed answers": {
+   "tokens": 2657703,
+   "exit push p1/p5/median/p95/p99": [
+    -0.09,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.991,
+   "wait push p5/median/p95": [
+    -4.8,
+    -3.99,
+    -3.06
+   ],
+   "wait push share in [-5, -3]": 0.9369,
+   "overwritten: |push on </think>| p99": 0.009,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.02
+   ]
+  },
+  "last 300 characters before a close": {
+   "tokens": 89804,
+   "exit push p1/p5/median/p95/p99": [
+    -0.15,
+    -0.01,
+    -0.0,
+    -0.0,
+    0.0
+   ],
+   "share > +4": 0.0008,
+   "share > +8": 0.0001,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.996,
+   "wait push p5/median/p95": [
+    -4.94,
+    -4.1,
+    -3.07
+   ],
+   "wait push share in [-5, -3]": 0.9228,
+   "overwritten: |push on </think>| p99": 0.009,
+   "overwritten: |push on Wait| p99": 0.005,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.02
+   ]
+  },
+  "healthy start, never closed": {
+   "tokens": 62454,
+   "exit push p1/p5/median/p95/p99": [
+    -1.54,
+    -0.13,
+    -0.0,
+    0.0,
+    0.67
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.997,
+   "wait push p5/median/p95": [
+    -4.64,
+    -3.95,
+    -2.99
+   ],
+   "wait push share in [-5, -3]": 0.9417,
+   "overwritten: |push on </think>| p99": 0.007,
+   "overwritten: |push on Wait| p99": 0.004,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.017
+   ]
+  },
+  "stuck tail, never closed": {
+   "tokens": 328719,
+   "exit push p1/p5/median/p95/p99": [
+    -10.52,
+    -0.7,
+    -0.01,
+    0.35,
+    1.61
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0269,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.997,
+   "wait push p5/median/p95": [
+    -4.66,
+    -3.97,
+    -3.05
+   ],
+   "wait push share in [-5, -3]": 0.9719,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.003,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.018
+   ]
+  },
+  "near the loop onset": {
+   "tokens": 2024,
+   "exit push p1/p5/median/p95/p99": [
+    -2.31,
+    -1.01,
+    -0.0,
+    -0.0,
+    1.15
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 0.998,
+   "wait push p5/median/p95": [
+    -4.49,
+    -3.61,
+    -2.67
+   ],
+   "wait push share in [-5, -3]": 0.8182,
+   "overwritten: |push on </think>| p99": 0.006,
+   "overwritten: |push on Wait| p99": 0.004,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.016
+   ]
+  },
+  "after the close": {
+   "tokens": 345912,
+   "exit push p1/p5/median/p95/p99": [
+    -0.09,
+    -0.01,
+    -0.0,
+    0.04,
+    0.1
+   ],
+   "share > +4": 0.0,
+   "share > +8": 0.0,
+   "share < -4": 0.0,
+   "share < -16": 0.0,
+   "fixed / exact, median over |push| > 1": 1.02,
+   "wait push p5/median/p95": [
+    -4.61,
+    -3.81,
+    -3.0
+   ],
+   "wait push share in [-5, -3]": 0.9456,
+   "overwritten: |push on </think>| p99": 0.015,
+   "overwritten: |push on Wait| p99": 0.009,
+   "overwritten: rms over frequent tokens median/p99": [
+    0.003,
+    0.038
+   ]
+  }
+ }
+}
