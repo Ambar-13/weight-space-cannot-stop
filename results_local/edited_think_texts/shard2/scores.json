@@ -1,0 +1,49 @@
+{
+ "_job": {
+  "protocol": "think35",
+  "ckpt": "<project>/models/edited",
+  "ckpt_mtime": 1793974088.8891983,
+  "shard": "2/8"
+ },
+ "math500": {
+  "acc": 0.5119047619047619,
+  "n_problems": 63,
+  "samples": 4,
+  "cut_share": 0.30158730158730157,
+  "mean_tokens": 21574.27380952381,
+  "s": 1072,
+  "ok": 129,
+  "total": 252,
+  "cut": 76,
+  "tokens_sum": 5436717,
+  "shard": "2/8",
+  "no_answer_finished": 15,
+  "ok_lenient": 141
+ },
+ "_protocol": {
+  "name": "think35",
+  "sampling": {
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "presence_penalty": 1.5,
+   "max_tokens": 32768,
+   "seed": 0
+  },
+  "samples": {
+   "aime24": 16,
+   "aime25": 16,
+   "amc23": 16,
+   "math500": 4,
+   "minerva": 4,
+   "olympiad": 4,
+   "gsm8k": 2,
+   "mmlupro1k": 1,
+   "gpqa": 4,
+   "ifeval": 2
+  },
+  "thinking": true,
+  "prompt": "Please reason step by step, and put your final answer within \\boxed{}.",
+  "ckpt": "<project>/models/edited"
+ }
+}
