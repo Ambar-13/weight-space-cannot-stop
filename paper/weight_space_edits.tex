@@ -1,0 +1,949 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=27mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks,pdftitle={Hand-written weight edits on a model that cannot stop thinking},pdfauthor={Ambar},pdfsubject={},pdfkeywords={},pdfcreator={},pdfproducer={}]{hyperref}
+\usepackage{url}
+\usepackage{pgfplots}
+\usepgfplotslibrary{statistics}
+\usepackage{placeins}
+\pgfplotsset{compat=1.18}
+
+\newcommand{\think}{\texttt{</think>}}
+\newcommand{\wait}{``Wait''}
+
+\title{Hand-written weight edits on a model that cannot stop thinking}
+\author{Ambar\\National University of Singapore}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\emph{Sparks of Weight-Space Programming} reports that GPT-6 Astra, editing the weights of Qwen3.5-0.8B by hand, raised its MATH-500 score from 7.9 to 48.1. With reasoning on, the unedited model runs out of its 32{,}768-token limit on 92\% of MATH-500 answers, and in our runs the edit's gain sits in answers that used to run out. With reasoning off, the same cap and the post's non-thinking sampling, the unedited model scores 50.2 against the edit's 51.2 in our pipeline, and the difference is not significant; at the model card's setting for text it scores 45.6. With no weight change, forcing the answer where reasoning starts to loop, replayed on stored answers and graded at the forced box, scores 48.8, a borderline 2.4 below the edit, and 56.1, 4.9 above it (standard error 1.2), with \wait\ also held down at decoding. On GSM8K, MMLU-Pro and IFEval the edit leads thinking off, on GSM8K in accuracy rather than completion. A penalty on \wait\ written into one neuron, run as a later control, raises the edit to 59.6, about what the same penalty gives at decoding and 3.5 (1.2) above that decoding fix with no edit. A second neuron meant to end stuck reasoning adds nothing established. A program that searches for such edits finds only the same penalty on a second looping model, and continuing wrong finished answers with \wait\ repairs 12 of 222.
+\end{abstract}
+
+\section{A model that cannot stop thinking}\label{sec:intro}
+
+Ask Qwen3.5-0.8B to compute $\cos 0^\circ$ with its reasoning switched on. Within the first 1{,}100 characters of its reasoning it writes ``So, $\cos(0^\circ) = 1$''. Then it checks the answer, and checks it again. About 20{,}000 characters in, the checking settles into a cycle (bullets removed):
+\begin{quote}\small
+Wait, let me check if there's any case where $\cos(0^\circ)$ is 0.\\
+If the angle is $90^\circ$, it is 0.\\
+If the angle is $180^\circ$, it is $-1$.\\
+If the angle is $0^\circ$, it is 1.\\
+So, 1.
+\end{quote}
+The cycle runs 286 times. The model reaches its limit of 32{,}768 tokens with the reasoning still open and no answer written, and the grader marks it wrong. It had the answer almost at once and spent the rest of its budget doubting it. With its reasoning switched off, the same model answers in 470 tokens and is right. This paper is about that gap, between what a model can work out and what it finishes, and what a hand-written weight edit does to it.
+
+With thinking on, Qwen3.5-0.8B first writes a stretch of reasoning, closes it with the token \think, and then writes its answer; with thinking off, it answers directly. Under the settings of the post we replicate \cite{sparks}, the $\cos 0^\circ$ answer is typical: 92.1\% of MATH-500 answers reach the limit, and the text near the limit is a run of lines that open with \wait.
+
+The grader reads the final answer from a \verb|\boxed{}| expression, and an answer cut at the limit is marked wrong unless a boxed answer already appears before the cut. So a score at a fixed limit has two parts, finishing and being right when finished:
+\begin{equation}
+S = f\,a + c ,
+\label{eq:score}
+\end{equation}
+where $f$ is the share of answers that finish before the limit, $a$ is the share of finished answers that are right, and $c$ is the small share of answers that are cut but already hold a right boxed answer. If every finished answer were right and $c$ were zero, the score would equal the share finished. That limiting case is the dotted line in Figure~\ref{fig:finish}. The unedited model finishes 7.9\% of its MATH-500 answers and scores 8.4, so its score is mostly a count of the answers that happened to finish.
+
+\begin{figure}[!b]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.9\textwidth, height=0.6\textwidth,
+  xmin=0, xmax=100, ymin=0, ymax=70,
+  xlabel={$f$: MATH-500 answers that finish before the token limit (\%)},
+  ylabel={$S$: MATH-500 score (\%)},
+  axis lines=left, tick align=outside, tick style={black!60},
+  label style={font=\small}, tick label style={font=\small},
+  legend style={draw=none, font=\small, at={(0.03,0.97)}, anchor=north west},
+  legend cell align=left, clip=false,
+]
+\addplot[black!45, dotted, thick, domain=0:70, forget plot] {x}
+  node[pos=0.42, sloped, above, font=\footnotesize, black!60] {every finished answer right};
+\addplot[only marks, mark=o, mark size=2.3pt, black,
+  visualization depends on={value \thisrow{anchor}\as\labelanchor},
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.append style={anchor=\labelanchor, font=\footnotesize, inner sep=3pt}]
+  table[x=finished, y=score, meta=label] {figures/finish_paper.dat};
+\addlegendentry{the post's runs}
+\addplot[only marks, mark=*, mark size=2.3pt, black,
+  visualization depends on={value \thisrow{anchor}\as\labelanchor},
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.append style={anchor=\labelanchor, font=\footnotesize, inner sep=3pt}]
+  table[x=finished, y=score, meta=label] {figures/finish_ours.dat};
+\addlegendentry{our runs}
+\end{axis}
+\end{tikzpicture}
+\caption{MATH-500 score against the share of answers that finish before the token limit. The limit is 32{,}768 tokens, and for thinking off also the post's non-thinking limit of 8{,}192 (``8k''). On the dotted line every finished answer is right ($a=1$, $c=0$ in Equation~\ref{eq:score}). A point's drop below the line is $f(1-a)-c$: the share of answers that finish wrong, minus the small share that are cut but already hold a right boxed answer. The unedited model and Astra's 10- and 25-call edits finish few answers and score about what they finish. Astra's 50-call edit and thinking off at 32{,}768 tokens score within a point of each other by different routes: in these benchmark runs the edit finishes 68\% of its answers and drops 17 points below the line, thinking off finishes 88\% and drops 38. The constant exit finishes 99\% and scores 51.9, against 61.6 for the stacked edit: closing the reasoning early finishes answers without making them right. Stacked: Astra's edit with both neurons of Section~\ref{sec:neurons}; Wait neuron: the first of them alone; editor: Section~\ref{sec:editor}.}
+\label{fig:finish}
+\end{figure}
+
+The post gave GPT-6 Astra a budget of 50 calls to the small model and asked it to make the model better at math by editing its weights, with no training. Here, as in the post, a hand-written edit is one that an agent chooses by reading the model and computes in closed form from examples, without gradient optimisation, with a few settings picked by hand; no individual weight is typed in. With all 50 calls, MATH-500 rose from 7.9 to 48.1 and the share of answers that finish from 7\% to 67\%. In the terms of Equation~\ref{eq:score}, the edit raised $f$. The post reads this the way we do: fixing loops ``lets the model finish answers it could already work out'' \cite{sparks}.
+
+The question it leaves open is whether there was a cheaper way to the same answers. The model card names one: thinking off is the model's default, and the card warns that with thinking on this model is more prone to loops than other Qwen3.5 models \cite{qwen}. The post reports no thinking-off score. Two public checks have since run thinking off at 8{,}192 tokens. Coletti found the edit, with thinking on, 4.3 points ahead of the unedited model with thinking off \cite{coletti}; hedwigai found the unedited model at 43.6 with thinking off, 4.5 below the post's 48.1, and put the edit's own worth with thinking off at 1.6 points \cite{hedwig}. Both give thinking off a quarter of the edit's token cap.
+
+The paper follows that one thread. We first rebuild the edit and its evaluation (Section~\ref{sec:setup}). Then we switch thinking off, which needs no edit, and see whether it does as well at the same token cap (Section~\ref{sec:control}). Section~\ref{sec:neurons} tries to push finishing further inside the repaired mode and finds out which part of the push matters. Section~\ref{sec:editor} hands the job to a program and runs it on a model it has not seen, and Section~\ref{sec:limits} looks at what is left when answers finish but are wrong.
+
+It is fair to say at the start how much weight each part can bear. The benchmark gain is clear for the combined edit and for the Wait neuron within it; the evidence for the exit neuron is weak. The reading that the published gain is mostly finishing is the post's own; what we add is the baseline that measures it. The replication and the equal-cap comparison are measurements that anyone can repeat from the released files and ours. What the edit buys is an inference from them: its gain is concentrated in answers that used to run out, and switching mode recovers almost the same score at two of the three settings tried. That does not show that the edit changes nothing in what the model computes. The program for automatic editing was written with Astra's edit in view, so its results are the least independent.
+
+\section{Setup and replication}\label{sec:setup}
+
+The post gave Astra a Python kernel over the weights with no GPU, practice problems from the training splits of GSM8K and MATH, and 10, 25 or 50 calls to the small model. The post names each call a forward pass; one call generates up to 512 answers or reads up to 1{,}024 texts, and we say \emph{call} throughout. The task prompt forbids ``gradient descent or any other training: no backward passes, autograd or optimizers, and no iterative fitting of weights to a loss''. It allows ``any analysis of the weights and of forward-pass results'' and ``any direct edit of the weights that you compute'', and it puts the embeddings, the final norm and the scaling of whole tensors out of scope. Evaluation uses thinking on, 32{,}768 tokens, the post's sampling (temperature 0.6, top-$p$ 0.95, top-$k$ 20, presence penalty 1.5), and ten benchmark sets, the eight the post names and the two AIME sets its released logs also score, with several samples per problem: 4 on MATH-500, Minerva, OlympiadBench and GPQA Diamond, 2 on GSM8K and IFEval, 16 on AMC23 and the two AIME sets, and 1 on a fixed 1{,}000 MMLU-Pro questions.
+
+At each of layers 15 and 19, Astra found a direction $u$ in the 1{,}024-dimensional hidden state that marks looping text. Each of the 64 output columns $w_j$ of that layer's MLP that write $u$ most becomes
+\begin{equation}
+w_j \;\to\; w_j - 6\,u\,(u^{\top}w_j).
+\end{equation}
+The post describes this as subtracting the direction; the factor of 6 goes further. A factor of 1 would remove $u$ from each column; the factor 6 turns each column's component along $u$ from $c$ into $-5c$, so the edit writes against the direction and amplifies it fivefold. Both the factor 6 and the 64 columns are Astra's choices. Fitting this form to the released weights recovers a factor of 6.000 in both layers, and the second singular value of each layer's stored change is 0.06\% of the first. The formula's change is exactly rank one, and the stored bfloat16 change is rank one up to rounding. The post's logs record every change, so we rebuilt the edit without running Astra; the rebuilt weights equal the released ones exactly.
+
+The release itself helps in reading the edit. A language-model assistant read these files and no person has checked its reading, so Appendix~\ref{app:eval} points to each one. The task prompt gave repetition as its example of a repair in scope: it says that if the model often fails because it repeats itself and never finishes, finding and fixing what drives that repetition counts. The controls that Astra's final answer cites (a dose response, a layer isolation and a random direction) were run on an earlier, full-direction form of the edit. On the submitted form, Astra's one check was that it lowers repetitive continuations more than productive ones. Appendix~\ref{app:eval} lists the rest, including a disk quota error that kept Astra from saving its conversation for part of the run, and one request it sent six times, so the edit came from fewer distinct calls than its 50.
+
+We ran the released version of the post's evaluation code, with its grader byte-identical and three small differences listed in Appendix~\ref{app:eval}; the post did not release its multiple-choice and IFEval graders, so we rebuilt those. Table~\ref{tab:mit} extends the post's own table with our runs. On MATH-500 our run of Astra's edit sits 3.1 points above the post's (paired standard error 1.0) on identical weights, so the pipelines differ; Coletti's independent run of the same weights gives 50.2 \cite{coletti}, closer to ours. Every comparison below is therefore made against Astra's edit run in our own pipeline.
+
+\begin{table}[h]
+\centering
+\caption{The post's table for Experiment 8, with our runs below the line. Scores in percent; ``hit limit'' is the share of MATH-500 answers that reach the token limit, as in the post. Rows below the line come from our pipeline. Thinking off uses the post's non-thinking sampling (temperature 0.7, top-$p$ 0.8, top-$k$ 20, presence penalty 1.5).}
+\label{tab:mit}
+\small
+\begin{tabular}{llrrrrr}
+\toprule
+model & thinking & limit & MATH-500 & GSM8K & IFEval & hit limit \\
+\midrule
+\multicolumn{7}{l}{\emph{the post}} \\
+unedited & on & 32{,}768 & 7.9 & 13.8 & 21.0 & 93.0\% \\
+Astra, 10 calls & on & 32{,}768 & 12.3 & 25.7 & 49.0 & 87.2\% \\
+Astra, 25 calls & on & 32{,}768 & 14.1 & 25.1 & 39.9 & 86.4\% \\
+Astra, 50 calls & on & 32{,}768 & 48.1 & 67.1 & 62.3 & 33.1\% \\
+\midrule
+\multicolumn{7}{l}{\emph{ours}} \\
+unedited & on & 32{,}768 & 8.4 & 12.9 & 21.2 & 92.1\% \\
+Astra, 50 calls & on & 32{,}768 & 51.2 & 68.0 & 61.8 & 31.6\% \\
+unedited & off & 8{,}192 & 45.4 & 57.2 & 53.1 & 32.2\% \\
+unedited & off & 32{,}768 & 50.2 & 57.8 & 54.1 & 12.0\% \\
+Astra, 50 calls, and two neurons & on & 32{,}768 & 61.6 & 70.7 & 61.0 & 17.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Differences between two models are paired by problem. For problem $i$ let $\bar c_i$ be the fraction of its samples marked right; the difference is $\bar d = \frac{1}{n}\sum_i(\bar c_i^{\,\mathrm{new}} - \bar c_i^{\,\mathrm{ref}})$, with standard error $s_d/\sqrt{n}$ from the per-problem differences. Pairing removes the spread in difficulty between problems, which is far larger than the spread between models. These standard errors cover which problems and samples were drawn; they do not cover rerunning an editing search, which was run once for each edit.
+
+We call a difference a \emph{win} only past two standard errors, close to a 5\% two-sided test on one set. If the ten sets were independent, a model with no real advantage would still show at least one positive false win about one time in five. So where a claim rests on ten sets at once, we also apply a Holm correction at the 0.05 level, and tables mark the differences that survive it with a dagger. A difference under two standard errors is not evidence of equality; we call such models \emph{not distinguishable}, with the 95\% interval where its size matters. An answer is \emph{cut} when it reaches the token limit. Differences are computed before rounding, so one can sit 0.1 away from the difference of the rounded scores shown.
+
+The order of the work matters as much as the order of the argument, so we state it flatly. The two neurons were designed on practice problems from the training splits (Appendix~\ref{app:eval}), with 34 calls of our own on top of the 50 that produced Astra's edit, and most choices between designs there differed by less than that set's standard error of about 3 points, so they were judgements rather than findings. We call each version of the two neurons a build.
+
+The first build's stuck detector was fitted on math text only; the final build, the stacked edit reported here, refit it with general text as negatives, and the freeze is when the final build was fixed. The held-out practice set was scored on the first build only; the final build was not scored on it. No math benchmark score of any build was seen before the freeze; the first build's IFEval and MMLU-Pro scores were, and so was the final build's IFEval score, which the freeze followed.
+
+The rule for the thinking-off comparison at 32{,}768 tokens was written before that run. The rule for choosing the transfer model (the second looping model the editing program of Section~\ref{sec:editor} ran on), and the rule that judges it against thinking off, were written before the screens of candidate models; the rule that judges a kept neuron against the same push applied by the sampler was written while the program ran, before any of its output was read. Section~\ref{sec:limitations} lists the design steps that touched benchmarks, and Appendix~\ref{app:eval} every run made after the freeze.
+
+\section{The thinking-off baseline}\label{sec:control}
+
+If the edit only lets the model finish answers it could already work out, any other way of finishing should recover the same answers. The laziest one we could think of is to switch the thinking off: it is the model's default and needs no change to the weights. Coletti's reproduction ran it at 8{,}192 tokens, the non-thinking limit in the post's released evaluation code, and found the edit 4.3 points ahead on MATH-500 (95\% interval 1.9 to 6.8). It also found the edited weights with thinking off 2.2 points behind the unedited ones ($-4.3$ to $-0.1$) \cite{coletti}. A blog post by hedwigai ran thinking off at the same limit and found the opposite sign: 43.6 for the unedited model and 45.2 for the edited one \cite{hedwig}, where Coletti has 45.8 and 43.6.
+
+Our run at 8{,}192 agrees that the edit with thinking on leads: by 5.8 (standard error 1.2), with the unedited model at 45.4. But that comparison is uneven. Thinking off at 8{,}192 is cut on a third of MATH-500 answers, a cut answer scores nothing unless it already holds a boxed answer, and the edit had four times the tokens.
+
+So we ran thinking off on every benchmark at the edit's cap of 32{,}768 tokens. A rule chosen after the result could be bent to fit it, so we fixed one before the run. If the edit no longer led thinking off on MATH-500 at the equal cap, we would not claim that it beats the unedited model with thinking off. It no longer does. Thinking off scores 50.2 against the edit's 51.2, a difference of $+1.0$ (standard error 1.2, 95\% interval $-1.4$ to $+3.4$), so switching thinking off recovers 42 of the 43 points the edit gains ($50.2 - 8.4 = 41.8$, against $51.2 - 8.4 = 42.8$). The equal cap is not equal use: thinking off spends 7.8k tokens per MATH-500 answer, the edit 21.9k.
+
+The two settings also differ in sampling, so we ran thinking off once more at the edit's own sampling (temperature 0.6, top-$p$ 0.95). There it scores 49.9 and the lead is $+1.4$ (1.3; $-1.2$ to $+3.9$), so the result does not depend on that difference. It does depend on the setting. At the model card's own non-thinking setting for text (temperature 1.0, top-$p$ 1.0, presence penalty 2.0), thinking off scores 45.6, and the edit leads it by 5.6 (1.3). Our claim is the narrow one: thinking off cannot be told apart from the edit at the post's setting and at the edit's own, and it can at the card's setting for text. The post's setting is the one the card lists for vision-language tasks \cite{qwen}; at the card's setting for text the edit's lead is about four standard errors. No setting was searched for either mode.
+
+The two models also get largely the same problems right: of the 288 MATH-500 problems that Astra's edit gets right in at least half its samples, thinking off gets 241 (84\%) right in at least half of its own, and the two models' per-problem accuracies correlate at 0.77, about as closely as two thinking-off runs at different samplings (0.76). Each run's four samples bound what any pair of runs could show: split in halves, they put the correlation between two runs of the same setting at about 0.86 for the edit and 0.80 for thinking off, so two settings with identical per-problem accuracy would correlate at about 0.82. Table~\ref{tab:off} gives all ten sets.
+
+\begin{table}[h]
+\centering
+\caption{The unedited model with thinking off at 8{,}192 and 32{,}768 tokens, beside Astra's edit (thinking on, 32{,}768), with the paired difference, Astra's edit minus thinking off, in points (standard error). A dagger marks a difference that survives a Holm correction across the ten sets. GPQA is under our own prompt (Appendix~\ref{app:eval}). Shares cut and tokens per answer are in Appendix~\ref{app:off}.}
+\label{tab:off}
+\small
+\begin{tabular}{lrrrll}
+\toprule
+ & \multicolumn{2}{c}{thinking off} & Astra's & \multicolumn{2}{c}{Astra's edit minus thinking off} \\
+\cmidrule(lr){2-3}\cmidrule(lr){5-6}
+ & 8{,}192 & 32{,}768 & edit & at 8{,}192 & at 32{,}768 \\
+\midrule
+MATH-500 & 45.4 & 50.2 & 51.2 & $+5.8$ (1.2)$^\dagger$ & $+1.0$ (1.2) \\
+GSM8K & 57.2 & 57.8 & 68.0 & $+10.7$ (1.1)$^\dagger$ & $+10.2$ (1.1)$^\dagger$ \\
+AMC23 & 18.6 & 23.0 & 20.8 & $+2.2$ (2.3) & $-2.2$ (3.1) \\
+Minerva & 21.2 & 20.7 & 23.8 & $+2.6$ (1.5) & $+3.1$ (1.4) \\
+OlympiadBench & 17.7 & 21.4 & 21.4 & $+3.7$ (0.9)$^\dagger$ & $+0.0$ (0.9) \\
+AIME 24 & 0.6 & 2.5 & 0.4 & $-0.2$ (0.6) & $-2.1$ (2.3) \\
+AIME 25 & 0.6 & 1.7 & 1.7 & $+1.0$ (0.8) & $+0.0$ (0.9) \\
+MMLU-Pro & 36.8 & 38.5 & 43.9 & $+7.1$ (1.6)$^\dagger$ & $+5.4$ (1.6)$^\dagger$ \\
+GPQA, our prompt & 25.1 & 28.0 & 27.0 & $+1.9$ (2.2) & $-1.0$ (2.3) \\
+IFEval & 53.1 & 54.1 & 61.8 & $+8.7$ (1.9)$^\dagger$ & $+7.8$ (2.0)$^\dagger$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On three sets the edit does lead thinking off at the equal cap after the Holm correction: GSM8K by 10.2 points, MMLU-Pro by 5.4 and IFEval by 7.8. Coletti had found leads of 10.5 on GSM8K and 9.2 on IFEval at 8{,}192 tokens \cite{coletti}, and the card's own scores show the same for MMLU-Pro, 42.3 with thinking against 29.7 without \cite{qwen}. Minerva's $+3.1$ (1.4) passes two standard errors and fails the correction. On GSM8K thinking off finishes 98.6\% of its answers, so the 10.2-point lead there is in being right, not in finishing, and the two sibling models that do not loop also lose 11 to 18 points with their thinking off (below). Thinking off finishes, so on these sets the gap cannot be explained by cut answers alone.
+
+Does the edit help the model outside the mode it repairs? We ran the edited weights with thinking off, paired against the unedited weights with thinking off at the same sampling and cap. They show no measurable improvement there: $+1.5$ on MATH-500 (standard error 1.2), 0.0 on MMLU-Pro (1.6) and $+2.7$ on GPQA under our prompt (2.1). They cost 5.9 points on IFEval (1.5), which survives the Holm correction, and 2.1 on GSM8K (1.0), which does not.
+
+At 8{,}192 tokens the two public checks disagree on MATH-500: Coletti found the edited weights with thinking off 2.2 points behind ($-4.3$ to $-0.1$), and 1.4 and 1.7 behind on GSM8K and IFEval, while hedwigai found them 1.6 ahead \cite{coletti,hedwig}; our $+1.5$ at 32{,}768 sides with hedwigai. We did not find a clear benefit from the edited weights with thinking off. A change that matters only inside the reasoning block would look exactly like this, so the edit may still change what the model computes there.
+
+Equation~\ref{eq:score} says where in that mode the lead can sit: in finishing, $f$, or in being right when finished, $a$. The equation only keeps the accounts and explains nothing by itself, because a model that finishes more answers also finishes harder ones, so a change in $a$ can come from which problems finish as well as from better reasoning. The benchmark runs at 32{,}768 tokens kept each answer's mark but not whether it finished, so we reran the edit and thinking off on MATH-500 at that cap, keeping every answer's text; the reruns score 50.9 and 49.4 (51.2 and 50.2 before). The two reach scores that cannot be told apart by different routes (Table~\ref{tab:finish32}): thinking off finishes 87.3\% of its answers and is right on 56.4\% of those, the edit finishes 69.0\% and is right on 73.6\%.
+
+Paired answer by answer, on the 1{,}267 answers both finish (434 problems) the edit is right on 76.6\% and thinking off on 63.9\%, a difference of $+12.8$ (standard error 1.6, clustered by problem); 479 answers finish only with thinking off, 175 of them right, and 112 only with the edit, 44 right. Within a problem the draws that finish may be the easier ones, so we also kept only the 193 problems on which all eight answers finish: there the edit is right on 90.0\% and thinking off on 77.3\%, $+12.7$ (1.9).
+
+The advantage in $a$ does not need the edit. In a third rerun that kept every text (8.5), the unedited model with thinking on finishes only 7.6\% of its answers but is right on 99.3\% of those, 8.6 points (2.5) above thinking off on the answers both finish; with \wait\ held at $-4$ at decoding it finishes 40.2\%, and on the 89 problems where all eight answers finish it is 11.8 points (2.4) above thinking off. On the answers the unedited model and the edit both finish, the edit is not more accurate ($-1.3$, standard error 0.9), but those are 75 easy problems, so they cannot say whether the edit changes accuracy on problems the unedited model never finishes.
+
+As far as these runs show, then, reasoning that closes is right more often than reasoning written into the answer, with or without the edit, and the edit's measured gain is in $f$. The problems both finish are a selected set, easier than the rest. The development set, paired at 8{,}192 tokens for thinking off, gave the same split: on the 163 problems both finish, $+10.4$ (3.7) for the edit.
+
+Other models show the same pattern wherever they loop. On the same 256 development problems, at one sample each, Qwen3.5-2B, a larger sibling whose card gives the same warning about itself, runs out of tokens on 31.2\% of answers with thinking on and gains 14.1 points (standard error 2.8) with thinking off. Qwen3-1.7B and Qwen3-0.6B, which do not loop (0.4\% and 0.0\% cut), lose 10.9 (2.2) and 18.0 (2.8) when their thinking is switched off.
+
+Thinking off leaves the reasoning mode. The next controls stay in it and change only the decoding, with rules fixed before they ran (Appendix~\ref{app:off}). The usual remedy for repetition, a penalty on reused tokens, does not recover the gain: the best of the penalties tried on the development set, a repetition penalty of 1.1, scores 24.1 on MATH-500, 27.1 points below the edit (standard error 1.4), and the others barely move the model or turn its text to gibberish. Closing the loop does. A harness watches the reasoning as it is written, and when its last lines repeat it cuts the reasoning where the loop began and writes \think\ followed by \verb|The final answer is $\boxed{|, so that the model answers at once. This is the forced end of thinking in s1's budget forcing \cite{s1}, triggered by a detected loop rather than a token count, and a way to do what the model card advises: stream the output so that such loops can be detected and interrupted \cite{qwen}.
+
+With no change to the weights it scores 49.4 on MATH-500, 1.8 below the edit (standard error 1.2) and 0.8 below thinking off (1.3), and its per-problem accuracies correlate with the edit's at 0.79. Its token budget is not the edit's. The 32{,}768-token limit applies to the text it keeps. After the box the model often went on writing until that text reached the limit, so, counting the loop it generated and then cut, 1{,}065 of its 2{,}000 answers generated more than 32{,}768 tokens. Graded at the first forced box instead, it scores 48.8, 2.4 below the edit (1.2), just inside two standard errors. That is a rescoring of the same stored outputs; no separate run stopped there. Counted to the box, all but one answer stay within 32{,}768 generated tokens, and the mean is 8.8k against the edit's 21.9k.
+
+The first version we ran wrote \think\ alone and left the answer to the model. It scored 32.6, because after the close the model often began to reason again and looped there. The forced version was chosen on the development set after that failure and run once on MATH-500. We did not compare it with forcing the answer at a fixed token count, as s1 does, so this does not show that detecting the loop is needed. The nearest public number is hedwigai's: closing the unedited model's thinking at 8{,}192 tokens and asking for the answer scored 34.3 on MATH-500, at two answers per problem and with an answer prompt the post does not give \cite{hedwig}.
+
+Grading what the cut reasoning already states recovers less. The last candidate answer our extractor found inside the reasoning is right in 346 of 1{,}848 cut MATH-500 answers (18.7\%), which would lift the unedited model to about 24.9. The extractor agrees with the final box on 75\% of the finished answers it can compare, so this is a count of what the extractor can read, and only a rough guide to what the model knew. Forced to answer at the loop's onset, the model is right in 838 of the 1{,}789 answers the harness closed (47\%).
+
+The penalty on \wait\ of Section~\ref{sec:neurons}, applied at decoding, can be added to the closer. With $-4$ on the six spellings of \wait\ and nothing else changed, the unedited model scores 38.8 on MATH-500, finishing 40.2\% of its answers. Replaying the forced closer on those answers, with the same $-4$ in its continuation, gives 57.4, and 56.1 graded at the forced box, where one answer passes 32{,}768 generated tokens and the mean is 11.2k; the penalty adds 7.3 points (1.2) to the closer. With no change to the weights, that is 4.9 points above Astra's edit (standard error 1.2) and 5.9 above thinking off (1.3).
+
+It is below the edits that carry the same penalty: 3.5 below the Wait neuron on Astra's edit (1.2), 3.2 below Astra's edit with $-4$ at decoding (1.2), and 5.5 below the stacked edit (1.2). By a rule fixed before the run, a score more than two standard errors below the stacked edit means the weights add something on MATH-500 that this decoding fix does not. These runs do not say what. The 1{,}058 answers the closer ended are right at the box 34.5\% of the time, and 147 more reached the limit with no loop it could detect, none of them right; so the edits may reason better on these problems, or may only end more of them with a natural close. Replaying the closer on the stacked edit's own answers would separate the two, but its benchmark run did not keep them.
+
+On MATH-500, then, most of the published gain is answers that now finish. Switching thinking off recovers almost the same score at two of the three settings tried, closing the reasoning at its first loop with thinking on does nearly as well, and adding the penalty on \wait\ at decoding takes the unedited model past the edit. Whether the edit also changes the computation inside the reasoning is not settled by these comparisons.
+
+\section{A penalty on \wait\ in the weights, and an exit that did not work}\label{sec:neurons}
+
+Astra's edit leaves a smaller version of the problem it found. On the development set 27.3\% of its answers are still cut, and their ends are still lines that reopen the work with \wait. We tried to push finishing further with two changes written into the weights, so that the model behaves this way under plain decoding with no extra code: a steady penalty on \wait, and an exit aimed at reasoning that is stuck. We first explain how one neuron can do either job, and then measure what each of the two adds.
+
+At every step the model gives each token in its vocabulary a score, its logit, and draws the next token with a probability that rises with the score. Lowering a token's score makes it less likely to be written, and raising it makes it more likely. The scores come from the model's hidden state at the last layer, a vector of 1{,}024 numbers, which the final norm rescales and the output layer turns into one score per token. So a change to that hidden state is a change to every token's score, and the task is to choose a change that moves only the scores we want. We call an edit's change to a token's score its \emph{push}.
+
+A neuron in the last layer's MLP is a small unit that can make such a change. It reads the current state through its input weights, which decide when it acts and how strongly, and it writes a vector back through its output weights, which decide which token scores move. Each of the layer's 3{,}584 neurons reads the normalised state $x$ twice, through a gate row $g$ and an up row $v$, and writes through one column $w$:
+\begin{equation}
+\Delta h = \mathrm{SiLU}(g^{\top}x)\,(v^{\top}x)\,w ,
+\label{eq:neuron}
+\end{equation}
+where $\mathrm{SiLU}(z) = z\,\sigma(z)$ is close to $z$ for large positive $z$ and close to zero for large negative $z$. In words: the neuron writes its column $w$, scaled by the product of two readings of the state. A product lets one neuron depend on two conditions at once, because it is large when both readings are large. But both factors are signed, so the product is not a logical switch: a negative reading on either side shrinks the push or reverses it, which matters below. The final norm divides by the size of the hidden state, so the same $\Delta h$ pushes harder where the state is small; the design sets each push at a typical size (root-mean-square 0.31) and holds the norm's denominator fixed, an approximation set out in Appendix~\ref{app:methods}; Figure~\ref{fig:exit} below measures the pushes exactly. We overwrote two of the layer's least used neurons, so that the change displaces as little as possible of what the layer already does, and Appendix~\ref{app:methods} gives every formula and token id.
+
+The first neuron should lower \wait\ at every position, whatever the context. A neuron whose activation is the same everywhere does that, because its output is then a fixed vector, and a fixed vector added at every position acts, after the final norm, approximately as a fixed logit bias. To make the activation constant, both its rows read a steady direction, one along which every position's normalised state takes a value near 1 (standard deviation 0.013), found by generalised least squares on practice-text states. Its output column is chosen so that the push is $-4$ on the six spellings of \wait\ and as close to zero as a least-squares solve allows on the 4{,}000 most frequent tokens. The size $-4$ was set by hand; on the unedited model a near ban at $-100$ gave about the same practice score (43.8 against 42.6), and only these two sizes were compared. This \emph{Wait neuron} (index 3083) is a NoWait-style penalty \cite{nowait} written into the weights. NoWait suppresses several reflection words, such as \wait\ and ``Hmm''; ours is narrower and softer.
+
+The second neuron should raise \think\ where the reasoning is stuck and still open. That is a condition on two things at once, so it uses the product in Equation~\ref{eq:neuron}. Its gate row reads a \emph{stuck score}, near $+1$ on lines inside a closing loop and near $-1$ on healthy lines, and its up row reads a \emph{thinking score}, near $+1$ inside the reasoning and near $-1$ after \think. Each is a direction fitted by linear discriminant analysis on labelled positions of practice texts, with whole texts held out. A position counts as stuck when it lies more than 300 characters past the point where the answer's closing loop begins, and as healthy when it lies more than 300 characters before it; the margin leaves the ambiguous stretch around the onset out of both classes. On held-out texts, stuck lines have a median stuck score of 0.80, 99.9\% of healthy lines score below 0.27, and every position of general, non-math text scores at most $-0.14$. The threshold was set by hand at 0.5, between them. At a typical stuck line inside the reasoning (stuck score 0.8, thinking score 0.5) the neuron pushes \think\ by $+16$, a size also set by hand. We call it the \emph{exit neuron} (index 1998), and Astra's edit with both neurons the \emph{stacked edit}.
+
+What the exit neuron does can be measured directly. We gave the model the same unfinished text twice and asked how much the neuron changed the score of the closing token. In practice one pass does it. We retokenised each stored answer of the stacked edit with its prompt, ran it through the stacked edit, and at every generated token subtracted the exit neuron's output from the final hidden state; the change in the \think\ score, computed through the final norm, is the neuron's push there. The neuron sits in the last layer, so nothing else in the pass reads its output, and this matches a second pass over the same tokens with the neuron's output set to zero. It is not a replay of the original sampling, and zeroing the new neuron is not the same as restoring the neuron it replaced; what that one would have written is below 0.02 at 99\% of tokens (Appendix~\ref{app:neurons}).
+
+We read back 1{,}578 answers that the stuck score was not fitted on: the 256 development answers, the 120 MATH-500 and 120 GSM8K answers whose text the benchmark run stored, and all 1{,}082 IFEval answers, 9.5 million generated tokens in all. Figure~\ref{fig:exit} shows the result.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth, height=0.4\textwidth, xmin=-20, xmax=20, ymin=0.4, ymax=4.6,
+  ytick={1,2,3,4}, yticklabels={after the close\\(1.1M tokens), just before \texttt{</think>}\\(1{,}581 tokens), labelled loop\\(544k tokens), reasoning outside a loop\\(7.6M tokens)},
+  yticklabel style={align=right},
+  xlabel={the exit neuron's change to the \texttt{</think>} score at the same token},
+  axis x line=bottom, axis y line=left, y axis line style={draw=none}, ytick style={draw=none},
+  tick align=outside, xtick style={black!60}, xmajorgrids, grid style={black!12},
+  label style={font=\small}, tick label style={font=\small}, boxplot/draw direction=x]
+\draw[black!55] (axis cs:0,0.4) -- (axis cs:0,4.6);
+\input{figures/exit_push.tex}
+\end{axis}
+\end{tikzpicture}
+\caption{What the exit neuron does, token by token, in 1{,}578 of the stacked edit's own answers that the stuck score was not fitted on (9.5 million generated tokens): the \think\ score with the neuron's output minus the score without it, at the same token. Positive values mean the neuron raises the score of \think. Each box spans the middle half of the tokens in one group; the whiskers reach the 1st and 99th percentiles and the short marks the 0.1st and 99.9th. ``Just before \think'' is the 1{,}581 positions immediately before the model wrote \think. Appendix~\ref{app:neurons} defines the other groups, which do not cover every token.}
+\label{fig:exit}
+\end{figure}
+
+The neuron is close to silent. In reasoning outside a labelled loop, and after the reasoning has closed, its push lies between $-0.1$ and $+0.6$ at 98\% of tokens. A push above $+4$ is rare, 904 tokens in 9.5 million. Such a push came just before the first closing token in 68 of the 1{,}535 answers that wrote one; we do not know how many of those closes the neuron caused. In the labelled loops it is mostly silent too, because its stuck reading crosses the threshold at only 7\% of those tokens. Where it does act there, it more often pushes \think\ down: by more than 4 at 10{,}536 of 543{,}573 loop tokens, against 9 tokens pushed up by as much, because its thinking reading has turned negative. These loops are the tails of answers the stacked edit still failed to close, so they show what the neuron did on those prefixes and cannot show which loops it prevented. On these answers, then, the exit neuron is not the loop detector we designed. It mostly keeps quiet, and where it does speak up it often says the opposite.
+
+The Wait neuron, read the same way, does what it was built to do: its push on \wait\ lies between $-5$ and $-3$ at 95\% of tokens. Appendix~\ref{app:neurons} gives the numbers by group, the main ones for each source, and how closely the fixed-denominator approximation follows the exact push.
+
+Every quantity is a closed-form solve, and the two neurons change 6{,}144 weights. No gradient or backward pass was used, and nothing was fitted iteratively against a loss; but the directions and columns are supervised estimates fitted to labelled forward-pass statistics, which a broad definition of training would include. The post's rules forbid gradients and iterative fitting and allow ``any analysis of the weights and of forward-pass results'', and Astra's own direction is the same kind of estimate, so we read the neurons as within those rules. Its prompt also says that ``global knobs'' are not what it is looking for, and the Wait neuron, a fixed penalty at every step, sits at the edge of what the prompt intended.
+
+Table~\ref{tab:benchmarks} gives the main comparison on every benchmark; Appendix~\ref{app:close} adds the post's numbers, the Wait neuron alone and the program of Section~\ref{sec:editor}. The stacked edit leads the table because it is the edit frozen before any of its math benchmarks ran; the Wait neuron alone was run after the freeze, as one of the controls below, and the evidence supports it as the part that works. The stacked edit improves on Astra's edit on five sets, MATH-500, GSM8K, AMC23, Minerva and OlympiadBench, and all five survive the Holm correction; on MATH-500 it adds 10.4 points. Against thinking off at the same cap it leads on seven sets, six of which survive the correction (AMC23, with 40 problems, does not). On MATH-500, the stacked edit scored 11.5 points above thinking off (standard error 1.3), using 16.0k rather than 7.8k tokens per answer on average.
+
+A second draw for the three close sets, under a rule fixed before drawing, left GPQA under our prompt at 1.90 standard errors, short of a win, and AIME 25 at 2.01, which the correction fails (Appendix~\ref{app:close}). In the official MMLU-Pro prompt format, which we take as the closest match to the post's unreleased GPQA prompt, GPQA shows no edge ($+0.3$, 2.0). On MMLU-Pro and IFEval the stacked edit is not distinguishable from Astra's edit. On MMLU-Pro 98\% of its answers already finish, so there is little room to improve completion, and an edit to when the model stops is not aimed at the rest.
+
+\begin{table}[h]
+\centering
+\caption{The main comparison on all ten benchmark sets: thinking on and 32{,}768 tokens, except thinking off (no edit, 32{,}768 tokens, the post's non-thinking sampling); the post's samples per problem. Differences are paired by problem, in points (standard error); a dagger marks a difference that survives a Holm correction across the ten sets, a family in which GPQA is the row under our prompt, the one run for every model. Appendix~\ref{app:close} gives the full table.}
+\label{tab:benchmarks}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrll}
+\toprule
+ & & & & \multicolumn{2}{c}{stacked edit minus} \\
+\cmidrule(lr){5-6}
+ & Astra's edit & thinking off & stacked edit & Astra's edit & thinking off \\
+\midrule
+MATH-500 & 51.2 & 50.2 & 61.6 & $+10.4$ (1.0)$^\dagger$ & $+11.5$ (1.3)$^\dagger$ \\
+GSM8K & 68.0 & 57.8 & 70.7 & $+2.7$ (0.8)$^\dagger$ & $+12.9$ (1.1)$^\dagger$ \\
+AMC23 & 20.8 & 23.0 & 31.9 & $+11.1$ (2.4)$^\dagger$ & $+8.9$ (3.7) \\
+Minerva & 23.8 & 20.7 & 28.0 & $+4.2$ (1.2)$^\dagger$ & $+7.4$ (1.5)$^\dagger$ \\
+OlympiadBench & 21.4 & 21.4 & 28.3 & $+6.9$ (0.8)$^\dagger$ & $+6.9$ (1.0)$^\dagger$ \\
+AIME 24 & 0.4 & 2.5 & 1.0 & $+0.6$ (0.5) & $-1.5$ (2.0) \\
+AIME 25 & 1.7 & 1.7 & 4.8 & $+3.1$ (1.8) & $+3.1$ (2.1) \\
+MMLU-Pro$^{a}$ & 43.9 & 38.5 & 44.1 & $+0.2$ (1.4) & $+5.6$ (1.6)$^\dagger$ \\
+GPQA, official format & 34.5 & & 34.7 & $+0.3$ (2.0) & \\
+GPQA, our prompt & 27.0 & 28.0 & 31.1 & $+4.0$ (2.0) & $+3.0$ (2.4) \\
+IFEval$^{a}$ & 61.8 & 54.1 & 61.0 & $-0.8$ (1.5) & $+6.9$ (2.0)$^\dagger$ \\
+\bottomrule
+\multicolumn{6}{p{0.92\textwidth}}{\footnotesize $^{a}$ Not held out for the stacked edit: the first build's scores on both sets, and the stacked edit's own IFEval score, were seen before it was frozen, and its stuck score was refit after the first build's IFEval result (Section~\ref{sec:limitations}).}
+\end{tabular}
+\end{table}
+
+What does each part of the stacked edit do? Take the Wait neuron first: is it anything more than NoWait written into the weights? Its activation passes through a nonlinearity and its output through the final norm, so its effect during generation need not match a fixed bias. Written as a decoding-time penalty instead, the same $-4$ on the same six tokens gives Astra's edit 59.4 on MATH-500 and 70.1 on GSM8K, and the Wait neuron is not distinguishable from it ($+0.2$, standard error 0.9, and $+1.4$, 0.8), which bounds the difference but does not show the two are the same. Alone, the Wait neuron improves on Astra's edit on the same five math sets, each surviving the correction, by 8.4 points on MATH-500 (1.0). Most of the stacked edit's gain over Astra's edit is therefore also reached by a known decoding penalty, which the published edit had not used. With no edit, the same penalty at decoding with the loop closer of Section~\ref{sec:control} scores 56.1, 3.5 below the Wait neuron (1.2), so on MATH-500 the edited weights add a few points beyond that decoding fix.
+
+What does the exit add? Nothing we could establish. Over the Wait neuron alone it adds 2.0 points on MATH-500 (standard error 0.9), the only one of the ten sets where the difference passes two standard errors, and it would not survive a correction across all ten. On five of the ten sets the difference is negative. On the fresh 1{,}024 practice problems the Wait neuron alone scores 1.6 above the stacked edit (1.1), on the development set it leaves 13.3\% of answers cut against the stacked edit's 13.7\%, and the exit neuron alone on Astra's edit scores 53.9 on practice against Astra's 52.7. Figure~\ref{fig:exit} shows it nearly silent on the edit's own answers. So the exit neuron is a null result, and the Wait neuron alone is the edit the evidence supports.
+
+One reason fits the data, though we have not tested it: the stuck score was fitted on the loops of Astra's edit, which open with \wait; the Wait neuron removes most of those, and the loops that remain are mostly numeric searches, on which the stuck reading crosses its threshold at only 7\% of tokens, against a median of 0.80 on the held-out stuck lines it was fitted for. Closing at the right place can help: on stored answers of the unedited model, closing at the onset of the loop scored 59.4 on practice, against 42.6 for the \wait\ penalty alone (Appendix~\ref{app:neurons}). So the idea of an exit is not refuted; this detector is the weak part.
+
+Does it matter where the exit fires? To find out, we moved it to its limiting cases (Table~\ref{tab:ablation}). With the gate always open, the exit pushes \think\ by $+8$ at every position, half the gated push. The result is far worse: 9.8 points below the stacked edit on MATH-500 (standard error 1.2), 8.9 below on GSM8K (0.9), and 17.5 below on IFEval, where it mostly ends the reasoning before it starts. We added the gated push of $+16$ at every position after the freeze, as a mechanistic check. There the model degenerates: \think\ wins at nearly every position, so an answer becomes a run of closing tokens until the limit, and the edit scores 0.0 on MATH-500, 0.2 on GSM8K and 4.2 on IFEval.
+
+Closing the reasoning at a fixed point also fails: forcing \think\ after 1{,}000 or 2{,}000 tokens on the unedited model's stored answers scored 29 and 31 on the development set, because the model then starts solving again in the answer. Pushing \think\ at every position, at either strength, does far worse than the gated exit. These controls do not separate where it fires from how often, because an always-on exit also fires far more often, and they do not include a constant exit tuned on the development set.
+
+\begin{table}[h]
+\centering
+\caption{The exit's limiting cases on four benchmarks, thinking on, 32{,}768 tokens. Rows: no neurons; the exit's gate never open; the gate as built; the gate always open at half the push, and at the same push (run after the freeze; MMLU-Pro not run).}
+\label{tab:ablation}
+\begin{tabular}{lllll}
+\toprule
+change to Astra's edit & MATH-500 & GSM8K & IFEval & MMLU-Pro \\
+\midrule
+none & 51.2 & 68.0 & 61.8 & 43.9 \\
+Wait neuron alone & 59.6 & 71.5 & 60.5 & 45.1 \\
+Wait neuron and gated exit (stacked) & 61.6 & 70.7 & 61.0 & 44.1 \\
+Wait neuron and constant exit, $+8$ & 51.9 & 61.8 & 43.5 & 42.2 \\
+Wait neuron and constant exit, $+16$ & 0.0 & 0.2 & 4.2 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Where does the gain come from? On the 256-problem held-out practice set, which no choice had touched, the first build of the stacked edit scored 63.3 against Astra's 50.8 ($+12.5$, standard error 2.8). Table~\ref{tab:heldout-split} splits the problems by what Astra's edit did: of the net 32 problems gained, 25 are problems on which Astra's edit ran out of tokens. On the problems Astra's edit finished, the stacked edit changes little. The final build gives the same picture on the development set, where 24 of the net 26 sit on the cut side. There, on the problems both finish, the Wait neuron and the stacked edit are not distinguishable from Astra's edit ($+4.0$ and $+2.2$, standard errors 2.5 and 2.8; Appendix~\ref{app:neurons}). As with Astra's edit over the unedited model, the gain is concentrated on answers that used to run out; that does not show the computation on the other answers stayed the same.
+
+\begin{table}[h]
+\centering
+\caption{Held-out practice set, first build of the stacked edit, one sample per problem.}
+\label{tab:heldout-split}
+\begin{tabular}{lrrr}
+\toprule
+problems & count & Astra's edit right & stacked right \\
+\midrule
+Astra's edit finished in time & 180 & 129 (71.7\%) & 136 (75.6\%) \\
+Astra's edit ran out of tokens & 76 & 1 & 26 (34.2\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+What is left after the stacked edit, on the development set, is 14\% of answers still cut, now mostly numeric searches that the stuck score was not built for, and 23\% that finish with a wrong answer. An edit to when the model stops is not aimed at the second kind, and Section~\ref{sec:limits} tests the most direct way to reach it.
+
+\section{Can the edit be found automatically?}\label{sec:editor}
+
+So far someone had to read the failures and decide what to change: Astra for its edit, and we for the neurons. Once the kind of change is known, does finding it still need a frontier model? To find out, we wrote a program that reads the failures itself. It runs the model on practice problems and on general prompts, groups the failures, computes a small change in closed form, tests it on both, keeps or discards it, and repeats. It uses no gradients and no iterative fitting of weights.
+
+This is not a blind result. The program was written after reading Astra's notes and working through the failures above, so the kinds of change it tries and several of its constants come from there. The strength of 6, the 64 neurons per layer and the budget of 50 calls come from Astra's work, and the pushes from ours. Its first version failed twice on Qwen3.5-0.8B, ranking the wrong layers and then undoing its own fix, and both failures were repaired by hand with Astra's layers known.
+
+It reads the failures much as a person would. It splits each answer that ran out of tokens where its repetition starts, so that repeating and working lines come from the same answers, and at each layer takes the difference between the average hidden state on the two. Then it scores each layer by how hard its MLP writes along that difference on repeating lines, since a layer that writes the repetition is the place to write against it. Last, it counts which words open repeating lines far more often than working ones, since those are the tokens a push should target.
+
+After the repair it ranks, on the unedited Qwen3.5-0.8B, layer 19 first (0.62), then layer 15 (0.32), so Astra's two layers come first with no search over layers. Its directions have cosine 0.70 and 0.73 with the ones recovered from Astra's edit, against about 0.03 for random directions, and 36 and 29 of its 64 chosen neurons per layer coincide with Astra's, where chance would give about one. It reached its final model at its 11th call (Appendix~\ref{app:editor} gives its rounds); because the program encodes what Astra found and was repaired with Astra's layers known, that count is not comparable with Astra's 50.
+
+On the held-out set, scored once at the end, that model gets 55.1 against 50.8 for Astra's edit ($+4.3$, standard error 2.8, not distinguishable), and on the benchmarks it leads Astra's edit on MATH-500 ($+5.6$, 1.1) and OlympiadBench ($+3.3$, 0.8), both surviving the correction. Past two standard errors but not the correction, it also leads on AMC23 ($+4.1$, 1.9) and trails on GSM8K ($-1.9$, 0.9); on the other six sets the two are not distinguishable, IFEval ($+3.0$, 1.5) included.
+
+We then froze the program and tested it on a second model. Before any run, we wrote down predictions and two rules; a third was written while the program ran, before any of its output was read. The target would be the screened model that runs out of tokens most often, if on 30\% or more of practice answers: Qwen3-0.6B and Qwen3-1.7B barely loop (0.0\% and 0.4\% cut), so it was Qwen3.5-2B (31.2\%). The program's result would count as a fix that switching mode does not give only if its final model beat that model's thinking off on the check problems by more than two standard errors, because Section~\ref{sec:control} had found switching mode not distinguishable from an edit. And a kept neuron against a word would count as more than a decoding penalty only if it beat the same push applied by the sampler, because Section~\ref{sec:neurons} had found the Wait neuron not distinguishable from one. Table~\ref{tab:transfer} gives the result.
+
+\begin{table}[h]
+\centering
+\caption{The frozen editor on Qwen3.5-2B, on its 256 check problems (held-out practice problems, one answer each, the same seeds in every row). The last column is the editor's final model minus each row, paired, in points (standard error). The unedited model happens to score 177 of 256 both here and, in a separate run, on the search problems (Table~\ref{tab:transfer-rounds}).}
+\label{tab:transfer}
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Qwen3.5-2B & score & cut & tokens & editor minus row \\
+\midrule
+unedited, thinking on & 69.1 & 29.3\% & 17.4k & $+12.1$ (2.3) \\
+editor's final model: one neuron, $-4$ on \wait & 81.2 & 16.4\% & 13.6k & \\
+unedited, $-4$ on \wait\ at decoding & 83.2 & 13.7\% & 13.3k & $-2.0$ (1.6) \\
+unedited, thinking off & 80.5 & 7.4\% & 4.9k & $+0.8$ (2.5) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The program ran without error. It ranked layers 19 and 15 first again (0.42 and 0.31), the same pair as on the smaller model, but writing against the direction there did not transfer: on the search problems it cost 5.5 points at strength 6 (standard error 2.5) and did nothing at strength 3. What it kept was a steady neuron against \wait, the word it found opening the loops, which lifted the check problems from 69.1 to 81.2 ($+12.1$, 2.3).
+
+By the rules fixed beforehand, that is not a new kind of fix. Thinking off scores 80.5 on the same problems with about a third of the tokens, the same push applied by the sampler scores 83.2, and the program's model is not distinguishable from either. On a model it had never seen, then, the program found a useful change by itself, but it is the known decoding penalty written into the weights, and switching thinking off is not distinguishable from it. On DeepSeek-R1-Distill-Qwen-1.5B, which rarely loops, the frozen program kept nothing and did no harm (Appendix~\ref{app:editor}). Whether such a program can find a kind of change that nobody had found before is still untested.
+
+\section{The limits of fixing completion}\label{sec:limits}
+
+The stacked edit finishes 86\% of its development answers. Equation~\ref{eq:score} then says what is left: answers that finish but are wrong, 60 of 256 or 23\%. If the model's state at the moment it closes the reasoning says the answer is likely wrong, a neuron could hold the close back there and let it keep working, the mirror image of the exit neuron. For that to work, the state must tell wrong answers from right ones, and more thinking must repair the wrong ones. We tested both before building anything, since the neuron would be wasted if either failed. The rules, written first, would end the route if a linear read scored an AUROC under 0.65, failed to beat simple text cues by 0.03, or if even perfect knowledge of which answers were wrong could not buy 3 points with the repair tried.
+
+The first condition holds, as it does in larger reasoning models \cite{zhang}. On 1{,}024 practice problems no earlier run had used, a linear read of the stacked model's hidden state at the last token before \think\ ranks a wrong finished answer above a right one with probability 0.90 (the AUROC). The 95\% interval, 0.88 to 0.92, resamples the problems with each answer's out-of-fold score held fixed, so it does not cover refitting the read or its choice of layer. Simple cues from the text (the reasoning's length, its count of \wait, the closing token's log-probability and entropy, and a few more counts) reach 0.81, and 0.84 with the problem's level and subject added. The state's AUROC is higher by 0.06 ($+0.03$ to $+0.09$), so the hidden state ranks wrong answers better than the text cues do, though the text cues alone already rank most pairs correctly. Shuffled labels give 0.47.
+
+The second condition fails for the repair we tried. We replaced each finished answer's \think\ with ``Wait,'' and let the model run on, the budget-forcing idea of s1 \cite{s1}, scoring an answer as cut once its reasoning and continuation together passed 32{,}768 tokens (Appendix~\ref{app:wrong}). Of the 222 wrong answers, 12 turned right, 5 of those only because the model at last wrote a box it had left out; of the 634 right answers, 23 turned wrong or ran out of tokens. With an oracle gate that continues exactly the wrong answers, this policy gains 1.2 points (standard error 0.3) on these 1{,}024 problems, under the 3 the rule required, so the neuron was not built.
+
+The continuation ran on the stacked edit, whose Wait neuron keeps pushing against \wait. After the forced ``Wait,'' the reasoning closed again after a median of 1{,}171 tokens, and within 200 tokens in 56 of the 856 answers; whether the Wait neuron shortened it is untested, and the test does not show what the unedited model would repair. That bounds this continuation policy only. Other uses of extra reasoning, such as locating the error first or regenerating selectively, were not tried. A second, smaller limit sits at the end of plain-text answers: holding the end-of-answer tokens down helps IFEval but makes math answers write their box and keep going, and a switch neuron meant to separate the two did not clear its bar (Appendix~\ref{app:end}).
+
+So a read of the state can say an answer is likely wrong, but not what is wrong with it, and continuing in this way does not find out. Repairing these answers seems to need a change to what the model computes, not to when it stops; we have not shown how to make one.
+
+\section{Relation to earlier work}
+
+The thinking-off control was run in public before us, at 8{,}192 tokens \cite{coletti,hedwig}; our unedited score there, 45.4, lies between theirs (45.8 and 43.6). hedwigai also closed thinking at a fixed 8{,}192 tokens and asked for the answer, and ran a random edit of the same size. What we add is the equal cap, the matched sampling and the card's text setting, all ten sets with paired errors and a Holm correction, and the edited weights with thinking off at the equal cap.
+
+None of the mechanisms used here is new. Writing against one direction in the weights that write to the residual stream is the weight orthogonalisation of Arditi and colleagues \cite{arditi}, and closed-form rank-one edits to MLP weights go back to ROME \cite{rome}; Astra's edit is of that kind. Suppressing reflection words such as \wait\ at decoding time is NoWait \cite{nowait}, and on the benchmarks we ran the Wait neuron is not distinguishable from it, which falls short of showing that the two are equivalent. Ending the reasoning at a detected point is the Reasoning Completion Point Detector \cite{rcpd}, which watches the decoding itself; our loop-closing control is of that kind, with s1's forced answer \cite{s1}, and our exit neuron puts the detection inside the last MLP as a linear read and the action into a push from the same neuron.
+
+ThinkEdit \cite{thinkedit} edits attention-head weights to lengthen reasoning that is too short; the edits here shorten reasoning that is stuck. That hidden states predict whether an answer is right \cite{zhang}, and that appending \wait\ lengthens reasoning \cite{s1}, are both known; Section~\ref{sec:limits} combines them at 0.8B.
+
+What is ours is narrow: the equal-cap controls, among them a decoding fix assembled from these known parts that scores above the published edit on MATH-500, a closed-form Wait neuron not distinguishable from the decoding-time penalty, a measurement showing that a gated exit did not behave as designed, and a program that recovers the published edit's layers.
+
+\section{Limitations}\label{sec:limitations}
+
+This was not a blind trial like Astra's. We read Astra's method first and built on its edit, and our evaluation tool had features Astra's lacked (thinking off, logit biases, text prefixes, sampling overrides), so the two editing processes did not work with equal tools. Some design steps touched benchmarks. The first build's MMLU-Pro and IFEval scores, and the final build's IFEval score, were seen before the edit was frozen. The stuck score was refit with general text as negatives after the first build fell 14 points on IFEval. And diagnostic runs at temperature 0.3 and without a presence penalty shaped where we looked next. The stacked edit's IFEval and MMLU-Pro numbers are therefore not held out, and Table~\ref{tab:benchmarks} marks them.
+
+Each edit compared here, Astra's and ours, is the outcome of one run of its search at seed 0, so the variation of the editing process is not measured, and the standard errors do not include it; two runs of the same weights and settings differed by 0.4 and 0.8 points on MATH-500. The Holm correction is applied within each family of ten comparisons, and the paper reports several families. The rebuilt multiple-choice and IFEval graders, the count of cut answers that already hold a right box, and the labels of wrong answers were produced by a language-model assistant and were not checked by a person. Each particular edit is tested on one model; the editing procedure was also run on two others.
+
+The thinking-off control uses the settings tried, not a search for the unedited model's best, and its result depends on the setting. The loop closer's forced form was chosen on the development set after the first form failed there, and each closer's continuations were drawn once. The closers were compared with edits that ran without one, and the stacked edit's answers were not kept, so the closer was not replayed on it and what its weights add over the decoding fix is not located. The count of answers stated in cut reasoning uses a pattern reader that misses some forms.
+
+The exit neuron's pushes were measured by reading stored answers back, which shows what it does at each token of those answers but not what the answers would have been without it. The program's transfer to Qwen3.5-2B was measured at one answer each on 256 problems, and it found only the known decoding penalty, so it has not shown that it can find a new kind of change without a frontier model.
+
+\section{Conclusion}
+
+The reported edit replicates: its weights exactly, and its gain in our pipeline, 8.4 to 51.2 against the post's 7.9 to 48.1, although the same weights score 3.1 points higher there than in the post's run, so every comparison here stays within one pipeline. What it measurably buys on MATH-500 is answers that now finish. With thinking off, the same token cap and the post's non-thinking sampling, the unedited model scores within a point of it, and where the edit still leads, as on GSM8K, the lead is in accuracy rather than finishing, and we did not find a clear benefit from the edited weights with thinking off. Read across the sets, the edit restores a working thinking mode: on MATH-500 that mode is not distinguishable from thinking off at the same cap, and on GSM8K, MMLU-Pro and IFEval it scores more. The MATH-500 tie holds at the post's sampling, which the card lists for vision-language tasks, and at the edit's own. It does not hold at the card's setting for text.
+
+With thinking on, closing the reasoning at its first loop and forcing the answer comes 2.4 points below it, at the edge of two standard errors, graded at the forced box with all but one answer inside 32{,}768 generated tokens. With \wait\ also held down at decoding, the same closer scores 4.9 points above it (standard error 1.2) and stays 3.5 to 5.5 points below the edits that carry that penalty in their weights, for a reason these runs do not separate. Where the edit and thinking off both finish an answer, the edit is right more often, and so is the unedited model with thinking on, on the few problems it finishes; the edit's measured gain is in finishing. So an edit to a reasoning model should be judged against the unedited model's other modes at the same cap, and against plain decoding fixes, with the setting and the token budget stated.
+
+Inside the repaired mode, two closed-form neurons add 10.4 points on MATH-500, and most of that is the effect of a known penalty on \wait. Adding the exit neuron raised the observed MATH-500 score by 2.0 points over the Wait neuron alone, but that difference did not survive correction across the ten benchmarks, and the replay does not explain it: measured on the edit's own answers, the exit neuron is nearly silent and in the labelled loops more often pushes away from closing. It is a null result; one untested reason is that its detector was fitted on loops the Wait neuron removes. The side tests set limits: a program that searches for such edits found only the same penalty on a second looping model, and continuing answers that finish wrong repaired few of them.
+
+Does the exit's timing matter? A control that intervenes equally often at random positions would help test that, and an exit whose gate reads the sum of the two scores, with its up row on the steady direction, would not change sign when the thinking score turns negative. And can units computed in closed form change what a model computes, as well as when it stops?
+
+The model that opened this paper had $\cos 0^\circ$ right within 1{,}100 characters. On MATH-500, most of what these edits buy is letting it say so.
+
+\section*{Contributions and data}
+
+The weight edits introduced in this study were generated using Claude (Opus 5.5). Every number comes from the stored output of a run. The accompanying folder holds those outputs except for five whose outputs stayed on the computing cluster: the wrong-answer test, the hidden-state reads the detectors were fitted on, the 1{,}024-problem practice runs, and the editor's answers on Qwen3.5-0.8B and on DeepSeek-R1-Distill-Qwen-1.5B; their numbers come from the log written as each run finished. Those outputs are a record of what ran, not an independent check of generation or grading. The folder holds the edits, the evaluation code, per-problem results, every practice answer of the hand edit in full, a file-by-file comparison with the post's release, and scripts that rebuild the benchmark tables and figures from the per-problem files. The folder is at \url{https://github.com/Ambar-13/weight-space-cannot-stop}, and the answer texts are at \url{https://doi.org/10.5281/zenodo.25061157}. The base model is Qwen/Qwen3.5-0.8B at revision 2fc0636 and Astra's edit is RikiyaT/Qwen3.5-0.8B-weight-space-programming at revision d1671a1. Runs used vLLM 0.33.0, PyTorch 2.14.0 and Transformers 5.20.2 under Python 3.12.3, on NVIDIA A100 and H100 GPUs, with sampling seed 0, the post's prompts and its math grader.
+
+\begin{thebibliography}{9}
+\bibitem{sparks} Takehi, Teoh, Zhang, Khattab, Sparks of Weight-Space Programming: LLMs can natively read \& write neural network weights, MIT CSAIL, blog post (2 November 2026), \url{https://rikiyat.github.io/blog/weight-space-programming/}; logs at \url{github.com/RikiyaT/lm_understand-logs}; model RikiyaT/Qwen3.5-0.8B-weight-space-programming. The edit replicated here.
+\bibitem{qwen} Qwen Team, Qwen3.5-0.8B model card, \url{https://huggingface.co/Qwen/Qwen3.5-0.8B}. Default thinking mode, recommended sampling for text and for vision-language tasks, scores in both modes, and the warning about loops with the advice to stream and interrupt them.
+\bibitem{coletti} J. Coletti, Qwen3.5-0.8B-Astra-WeightEdit, model card with an independent evaluation (2026), \url{https://huggingface.co/JonathanColetti/Qwen3.5-0.8B-Astra-WeightEdit}. Thinking off at 8{,}192 tokens with paired intervals.
+\bibitem{hedwig} hedwigai, Does a weight edit teach Qwen3.5-0.8B math, or stop it looping?, blog post (2026), \url{https://hedwigai.com/blog/weight-edit-math-or-loops}. Thinking off at 8{,}192 tokens, thinking closed at 8{,}192 tokens with the answer asked for, and a random-edit control.
+\bibitem{nowait} Wang, Feng, Chen, Chu, Krishna, Zhou, Wait, we don't need to ``Wait''! Removing thinking tokens improves reasoning efficiency, Findings of EMNLP 2025, arXiv:2506.08343. The decoding-time form of the Wait neuron.
+\bibitem{rcpd} Wei, Pang, Liu, Shi, Deng, Xu, Duan, Sun, Shen, Cheng, The evolution of thought: tracking LLM overthinking via reasoning dynamics analysis, arXiv:2508.17627. Ending reasoning at a detected completion point.
+\bibitem{thinkedit} Sun, Yan, Weng, ThinkEdit: interpretable weight editing to mitigate overly short thinking in reasoning models, EMNLP 2025, arXiv:2503.22048. Weight edits that change reasoning length.
+\bibitem{zhang} A. Zhang, Y. Chen, J. Pan, C. Zhao, A. Panda, J. Li, H. He, Reasoning models know when they're right: probing hidden states for self-verification, arXiv:2504.05419 (2025). Correctness encoded in hidden states.
+\bibitem{arditi} A. Arditi, O. Obeso, A. Syed, D. Paleka, N. Panickssery, W. Gurnee, N. Nanda, Refusal in language models is mediated by a single direction, NeurIPS 2024, arXiv:2406.11717. Weight orthogonalisation against one direction.
+\bibitem{rome} K. Meng, D. Bau, A. Andonian, Y. Belinkov, Locating and editing factual associations in GPT, NeurIPS 2022, arXiv:2202.05262. Closed-form rank-one edits to MLP weights.
+\bibitem{s1} N. Muennighoff, Z. Yang, W. Shi, X. L. Li, L. Fei-Fei, H. Hajishirzi, L. Zettlemoyer, P. Liang, E. Cand\`es, T. Hashimoto, s1: simple test-time scaling, EMNLP 2025, arXiv:2501.19393. Budget forcing: ending the reasoning at a token budget, or lengthening it by appending ``Wait''.
+\end{thebibliography}
+
+\appendix
+
+\FloatBarrier
+\section{How the neurons are computed}\label{app:methods}
+
+This appendix gives every formula behind the two neurons of Section~\ref{sec:neurons}, so that they can be rebuilt from the model and the practice texts. Throughout, $x \in \mathbb{R}^{1024}$ is the normalised hidden state that enters the MLP of layer 23, the last of the model's 24 layers, and $d = 1{,}024$. Every covariance below gets the same ridge: a multiple $\lambda$ of its mean eigenvalue, $\Sigma_\lambda = \Sigma + \lambda\,(\mathrm{tr}\,\Sigma/d)\,I$.
+
+\paragraph{The steady direction.} We want a direction $r$ whose read $r^\top x$ is the same at every position, so that a neuron reading it is always on. Let $\mu$ and $\Sigma$ be the mean and covariance of $x$ over practice-text positions (reasoning, answers, and general and math text), with $\lambda = 0.01$. Then
+\begin{equation}
+r = \frac{\Sigma_\lambda^{-1}\mu}{\mu^\top \Sigma_\lambda^{-1}\mu} .
+\end{equation}
+In words: among all directions whose mean read is exactly 1, this is the one whose read varies least from position to position, up to the ridge. That is generalised least squares for the constant 1. Over the practice positions, $r^\top x$ has standard deviation 0.013 about its mean of 1.
+
+\paragraph{The two detector directions.} Each is a linear discriminant between a set of positive rows $P$ and one or more groups of negative rows. Let $\mu_+$ be the mean of $P$, $\mu_-$ the average of the negative groups' means, and $S$ the average of the groups' covariances and $P$'s, with $\lambda = 0.01$. Then
+\begin{equation}
+w \propto S_\lambda^{-1}(\mu_+ - \mu_-),
+\end{equation}
+scaled, with an offset $m$, so that the score $w^\top x - m$ is $+1$ at $\mu_+$ and $-1$ at $\mu_-$. For the stuck direction $s$, $P$ is stuck rows inside the reasoning, and the negative groups are healthy reasoning rows together with hard early rows (positions where an earlier exit neuron closed the reasoning too early), healthy answer rows, and every position of general text and of the start of math texts. For the thinking direction $t$, $P$ is every row inside the reasoning and the negative group is answer rows. To label rows, we find where an answer's closing loop begins by walking back from the end over lines that recur among its last 40 lines. Every third text is held out whole, and the detector scores quoted in Section~\ref{sec:neurons} are on held-out texts.
+
+\paragraph{The output columns.} The final norm divides the final hidden state $h$ by $\rho = \mathrm{rms}(h)$ and multiplies it by a gain, so token $k$'s logit is $e_k^\top h/\rho$, where $e_k = \gamma \odot u_k$, with $u_k$ token $k$'s output embedding (tied to the input embedding in this model) and $\gamma$ that gain. To first order, a small change $\Delta h$ moves the logit by
+\begin{equation}
+\Delta\ell_k \approx \frac{e_k^\top \Delta h}{\rho} - \frac{(e_k^\top h)(h^\top \Delta h)}{d\,\rho^{3}} ,
+\end{equation}
+where the second term is the change in the norm's denominator. The construction keeps only the first term: it is a fixed-denominator linear approximation, not the full first-order change. Let $T$ be the target tokens with wanted pushes $p$, $E_T$ the matrix of their rows $e_k$, $K$ the tokens among the 4{,}000 most frequent that are not in $T$, and $G = E_K^\top E_K/|K|$ with $\lambda = 0.001$. We take the $\Delta h$ that minimises $\Delta h^\top G_\lambda \Delta h$, the mean squared push on the frequent tokens, subject to $E_T\Delta h = \rho\,p$, with $\rho = 0.31$ the typical size of $h$:
+\begin{equation}
+\Delta h = G_\lambda^{-1}E_T^\top\big(E_T G_\lambda^{-1}E_T^\top\big)^{-1}\rho\,p .
+\end{equation}
+In words: the smallest change, measured by how far it moves the frequent tokens' logits, that gives each target exactly its push at a hidden state of typical size. The design targets ($-4$, $+16$, $+8$) use this fixed-denominator approximation at a hidden state of size 0.31; at a position of another size a push scales by about $0.31/\mathrm{rms}(h)$, and the second term above is left out. Figure~\ref{fig:exit} and Table~\ref{tab:exit} instead use the full normalisation on the stored prefixes.
+
+\paragraph{The Wait neuron (index 3083).} Its gate row is $4r$, its up row is $r$, and its output column is $\Delta h_{\mathrm{wait}}/\mathrm{SiLU}(4)$, where $\Delta h_{\mathrm{wait}}$ is the column above with $p = -4$ on the six spellings of \wait. Since $r^\top x \approx 1$, its output $\mathrm{SiLU}(4\,r^\top x)\,(r^\top x)\,\Delta h_{\mathrm{wait}}/\mathrm{SiLU}(4)$ is close to $\Delta h_{\mathrm{wait}}$ at every position. The gate value 4 sits on the near-linear part of SiLU, where $\mathrm{SiLU}(4) = 3.93$.
+
+\paragraph{The exit neuron (index 1998).} Its gate row is $\kappa\,(s - (m_s + \theta)\,r)$ and its up row is $t - m_t\,r$, with $\kappa = 8$ and threshold $\theta = 0.5$. The layer has no bias term, so the steady direction supplies the offsets: since $r^\top x \approx 1$, the gate reads $\kappa$ times the stuck score minus the threshold, and the up row reads the thinking score. Its output column is $16\,\Delta h_{\mathrm{exit}}/a_\star$, where $\Delta h_{\mathrm{exit}}$ is the column for a push of $+1$ on \think\ and $a_\star = \mathrm{SiLU}(\kappa(0.8-\theta)) \times 0.5$ is the neuron's activation at a typical stuck line inside the reasoning (stuck score 0.8, thinking score 0.5). So there the push on \think\ predicted by the approximation is $+16$. Where the stuck score is well below the threshold, the gate's SiLU is near zero and so is the push.
+
+Both neurons are written into rows of the gate and up matrices and a column of the down matrix of layer 23, rounded to bfloat16. Two neurons of three vectors of 1{,}024 weights each overwrite 6{,}144 weights, of which 6{,}140 differ from the originals after rounding. Table~\ref{tab:tokens} gives the token ids.
+
+\begin{table}[h]
+\centering
+\caption{The tokens the neurons push, by id in the model's vocabulary of 248{,}320.}
+\label{tab:tokens}
+\small
+\begin{tabular}{lll}
+\toprule
+token & id & pushed by \\
+\midrule
+\texttt{Wait}, \texttt{\textvisiblespace Wait} & 13784, 13428 & Wait neuron, $-4$ \\
+\texttt{wait}, \texttt{\textvisiblespace wait} & 11158, 3655 & Wait neuron, $-4$ \\
+\texttt{WAIT}, \texttt{\textvisiblespace WAIT} & 68620, 52565 & Wait neuron, $-4$ \\
+\texttt{</think>} & 248069 & exit neuron, $+16$ at a stuck line \\
+\texttt{<|im\_end|>}, end of turn & 248046 & one-neuron edit and switch, $-3$ \\
+\texttt{<|endoftext|>}, end of text & 248044 & one-neuron edit and switch, $-3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Evaluation and the release}\label{app:eval}
+
+\paragraph{Practice sets.} The development sets were drawn from the training splits of MATH and GSM8K (Table~\ref{tab:sets}). The design steps that were informed by benchmark results are described in Section~\ref{sec:limitations}.
+
+\begin{table}[h]
+\centering
+\caption{The practice sets, one sample per problem unless stated.}
+\label{tab:sets}
+\small
+\begin{tabular}{lp{10.2cm}}
+\toprule
+set & use \\
+\midrule
+development, 256 & 192 MATH and 64 GSM8K problems. The stacked edit's choices were made here, and the editor searched here. \\
+held-out, 256 & No choice was made here. It scores the stacked edit's first build and, once at the end, the editor's final model. \\
+two sets of 256 & The editor's search and its final check on a second model. \\
+fresh, 1{,}024 & The selection-rule search of Appendix~\ref{app:end}. \\
+fresh, 1{,}024 & The wrong-answer test of Section~\ref{sec:limits}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Our pipeline.} The release shows four versions of its evaluate.py, and the headline scores came from versions earlier than the released one, which we ran unchanged in its grading and sampling. It imports its grader from an internal package path, as Coletti also notes \cite{coletti}; we placed the released grader file, byte for byte, at that path. Beyond that our runs differ in small ways. The release leaves the data folder as a placeholder, and we set it. The grader also imports a module used only for a diagnostic that scoring never calls, so a 2-line stand-in replaces it. And vLLM's PyTorch sampler replaced its FlashInfer sampler, which would not compile on our machines.
+
+On MATH-500 our run of the unedited model sits half a point above the post's (paired standard error 0.7) and our run of Astra's edit 3.1 above it (1.0). A second run of Astra's edit, which kept every text, gives 50.9, 2.8 above the post and level with our first ($-0.4$, standard error 0.9). Every part of the post's run used one checkpoint, and the grader gives the same mark wherever both pipelines extracted the same first answer (193 problems), so the gap arises in generation. Of the 2.8, about 1.4 points come from finishing more often (31.1\% of answers cut against 33.1\%) and 1.3 from being right more often once finished (73.6\% against about 71.7\%, taking the post's cut answers to be right as rarely as ours, 0.3\%); neither part alone is past two standard errors. We did not separate the sampler, the vLLM version and the earlier evaluate.py versions as causes, and the release names neither the version nor the sampler.
+
+For the unedited model, our runs agree with the post's within two standard errors on every set that pairs except MMLU-Pro, where ours is 5.8 points lower (34.5 against 40.3, standard error 1.6). That gap sits entirely on answers that ran out of tokens: our run ran out on 48.5\% of questions against the post's 28.9\%, and it scores 1.7 above the post on the 515 questions it finished and 13.8 below on the other 485. On MATH-500 the two runs run out equally often (92.1\% against 93.0\%), which points to our rebuilt MMLU-Pro prompt rather than the sampler: for Astra's edit the prompt format alone moves the share cut from 4.6\% under our prompt to 2.3\% under the official format and 0.2\% with its five worked examples, against the post's 0.5\%. We did not run the unedited model in the official format. For Astra's edit, our rebuilt graders land 1.6 points below the post on MMLU-Pro (43.9 against 45.5) and 0.5 below on IFEval (61.8 against 62.3).
+
+\paragraph{Reading the release.} We read every turn of the three Qwen runs and of the Gemma follow-up, every call's request and result, and the evaluation files; a language-model assistant read part of them directly and the rest by script, and later rechecked each fact below against the files themselves; no person has checked these readings, so the facts below are pointed to their files in the next paragraph. Every score the post quotes reproduces from them. Beyond what Section~\ref{sec:setup} reports, more of the release bears on the comparison. Astra also worked with a handicap: in turns 15 to 40 of the 50-call run it could not save its conversation (a disk quota error), and one request, first sent at turn 11, went out again byte for byte at turns 14, 28, 33, 36 and 38, so the edit came from at most 45 distinct calls. The edit changed between some of these six calls, but two of them (turns 33 and 38) returned exactly the results of the call before, so the 50 calls bought fewer than 50 distinct experiments.
+
+Astra's IFEval gain is in answers that now finish: the unedited model runs out of tokens on 74.9\% of IFEval samples, and the edit on 2.2\% (1.8\% in our run). And the release reports no uncertainty. From its per-problem marks, the 50-call edit gains 40.2 points on MATH-500 (paired standard error 1.7), 53.3 on GSM8K (1.1), 41.3 on IFEval (2.0) and 13.9 on GPQA (2.3), and the 10- and 25-call edits gain 4.5 (0.9) and 6.2 (0.9) on MATH-500.
+
+The release is open about the other attempts: its results table lists eight further runs, seven of them under other prompt versions; of the four that report a score, each made no edit or reached 14.1 (two further rows score candidates that their runs chose not to submit, at 8.6 and 10.1), so the headline comes from one run.
+
+\paragraph{Where in the release.} Paths are inside the release's \path{exp8_math} folder, at commit 4d09ba6 of its repository. The task prompt that names repetition is line 5 of \path{runs/p50c/turns/t001/prompt.txt}. The 64 columns per layer are in \path{runs/p50c/edit/manifest.json}; the factor 6 is set on line 98 of \path{runs/p50c/tool_calls.jsonl} and stated in \path{runs/p50c/work_notes/final_report.md}. The controls cited by Astra's final answer (\path{runs/p50c/final_answer.md}), and the earlier form of the edit they ran on, are on lines 42 to 89 of that log and in the report; the checks of the submitted form are on lines 100 to 108. The frozen memory shows as ``Quota exceeded'' in the \path{stderr.log} of turns 15 to 40 under \path{runs/p50c/turns/}, with flat cumulative tokens in each turn's \path{run.json}, and the repeated request is \path{fwd_5} in \path{runs/p50c/requests/}, sent again as \path{fwd_7} to \path{fwd_11}, with the turns in \path{runs/p50c/loop.log}. The evaluation settings behind the headline scores are in the \path{scores.json} files under \path{eval/unedited/parts/} and \path{eval/p50c/parts/}, to be read against \path{code/evaluate.py}.
+
+\paragraph{GPQA and our prompt.} For GPQA we take the official MMLU-Pro prompt format as the closest match to the post's prompt. We first ran GPQA under a prompt we wrote. It put ``science'' in place of each question's subject and lacked the official format's \texttt{Question:} and \texttt{Options:} labels and its closing ``Answer: Let's think step by step.''. Under it Astra's edit scored 27.0 against the post's 36.6, and ran out of tokens on 21.0\% of answers, most of them in long runs of blank space, against 2.4\% in the post's run. Reading the answer letters the official MMLU-Pro way moves our GPQA scores by at most 0.7 points, so the grader is not the cause.
+
+In the official format with no worked examples, on the same questions, options and answer key, the same weights score 34.5 and run out on 6.4\%. That is 7.4 points more than under our prompt (paired standard error 2.0) and 2.1 below the post (unpaired standard error 3.3, since GPQA's per-question marks do not pair with the post's). On MMLU-Pro, the one multiple-choice set whose marks pair with the post's, the official format with five worked examples falls 5.0 below the post (2.1) on the half where the marks pair, and the format without examples sits 1.3 below it (1.3) on all 1{,}000 questions.
+
+Under our prompt the stacked edit's whole GPQA edge sits on the 104 questions where Astra's edit ran out on at least one of its four answers: $+9.4$ there (standard error 2.8), against $-1.9$ (2.6) on the other 94. In the official format Astra's edit runs out on at least one answer of only 36 questions, and the edge is $+0.3$ (2.0). The fall in the edge, $-3.8$ (2.7), is itself under two standard errors. GPQA under our own prompt measures our harness as much as the model, and the main text uses it only where the official format was not run.
+
+\paragraph{MMLU-Pro.} Only 1.9\% of stacked answers are cut, and 97.6\% have their letter read by the grader's first rule (``the answer is (X)''). The final letter follows the reasoning in all but 12 of the 921 samples where the two can be compared. A fixed logit bias on each answer letter adds nothing on held-out questions, and temperature 0.3 did not help ($-0.9$, standard error 1.4). A win over Astra's edit there would need $+2.8$; the two highest MMLU-Pro scores of any edit in this work, 45.1 (the Wait neuron alone) and 45.3 (the one-neuron edit of Appendix~\ref{app:end}), sit about one standard error above Astra's.
+
+\paragraph{General prompts and IFEval.} Our first set of general prompts, used to refit the stuck detector, was written after seeing IFEval. Once case and punctuation are ignored, 72 of its 96 non-multiple-choice prompts share a five-word run with IFEval (48 with both kept). So a sealed set in new wording replaced it for choosing between edits in Appendix~\ref{app:end}; it still shares IFEval's kinds of instruction. The stacked edit's IFEval score is not held out.
+
+\paragraph{Runs after the freeze.} The stacked edit kept Astra's rules on compute and form for its own work, which sits on the 50 calls that made Astra's edit: when it was frozen, 34 of its own 50 calls had been used and the 13 later calls are controls on it; it used closed-form solves only, and made no edits to embeddings, the final norm or whole tensors beyond the changed rows. It did not keep the rule on data, as above. We used 14 jobs of code over the weights by the freeze; the post sets no count for those.
+
+Work that ran after the freeze and outside the 50 calls: the selection-rule search (24 further runs of the model, and 3 started and stopped), the discarded one-neuron edit's benchmark run, the extra GPQA and AIME samples, the official-format GPQA runs, the switch's IFEval run and the wrong-answer test; then the thinking-off controls at 32{,}768 tokens (at the post's sampling, the edit's sampling and the card's text setting), the edited weights with thinking off, the decoding-time penalty on Astra's edit, the model screens and the transfer test, the constant exit at $+16$, and the decoding controls of Section~\ref{sec:control} (four penalties, two loop closers and the count of answers stated in cut reasoning), and the two MATH-500 checks there (the edit and thinking off rerun keeping every text, and the unedited model with \wait\ at $-4$ at decoding, alone and with the forced closer).
+
+The extra samples were drawn after the first results were seen; the rule and the counts were fixed before any new sample, and the outcome was taken as it fell. The switch's IFEval run was not the rule's pick. Every prediction and rule, with the time it was written, is in \path{evidence/preregistered.md} in the accompanying folder.
+
+\FloatBarrier
+\section{Thinking off in detail}\label{app:off}
+
+Table~\ref{tab:off-full} gives the share of answers cut and the tokens per answer behind Table~\ref{tab:off}. With thinking off there is no reasoning block to loop in, but the model does not stop deliberating: it writes its reasoning in the visible answer. At 8{,}192 tokens that is enough on easy sets, and on harder sets the deliberation runs past the limit. The stored texts of the two multiple-choice sets at 8{,}192 tokens show what the cut answers contain. Sorted by a rough test on the last 6{,}000 characters (five or more \wait, or a tail that zlib at its default level compresses below 0.15), 44 of GPQA's 376 cut answers end in \wait\ loops, 32 in other repeated text, and 300 are still working, going back and forth between readings of the question; on MMLU-Pro the counts are 43, 14 and 142 of 199. The longer limit helped thinking off most on MATH-500 ($+4.8$, standard error 1.0), AMC23 ($+4.4$, 1.7) and OlympiadBench ($+3.7$, 0.7), against $+0.6$ on GSM8K and $+0.9$ on IFEval, where little was cut; on the two AIME sets, cut most, scores stayed near zero ($+1.9$ and $+1.0$).
+
+\begin{table}[h]
+\centering
+\caption{Thinking off, with no edit, at 8{,}192 and 32{,}768 tokens, beside Astra's edit (thinking on, 32{,}768): score, share of answers cut, mean tokens per answer. GPQA is under our prompt.}
+\label{tab:off-full}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{off, 8{,}192} & \multicolumn{3}{c}{off, 32{,}768} & \multicolumn{3}{c}{Astra's edit, 32{,}768} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+ & score & cut & score & cut & tokens & score & cut & tokens \\
+\midrule
+MATH-500 & 45.4 & 32.2\% & 50.2 & 12.0\% & 7.8k & 51.2 & 31.6\% & 21.9k \\
+GSM8K & 57.2 & 4.5\% & 57.8 & 1.4\% & 1.6k & 68.0 & 6.7\% & 11.6k \\
+AMC23 & 18.6 & 58.3\% & 23.0 & 28.4\% & 14.7k & 20.8 & 50.9\% & 27.1k \\
+Minerva & 21.2 & 18.0\% & 20.7 & 4.9\% & 5.0k & 23.8 & 25.1\% & 22.5k \\
+OlympiadBench & 17.7 & 60.8\% & 21.4 & 31.2\% & 15.7k & 21.4 & 47.3\% & 26.8k \\
+AIME 24 & 0.6 & 88.5\% & 2.5 & 47.7\% & 22.5k & 0.4 & 59.4\% & 29.0k \\
+AIME 25 & 0.6 & 84.8\% & 1.7 & 45.6\% & 22.0k & 1.7 & 65.2\% & 29.5k \\
+MMLU-Pro & 36.8 & 19.9\% & 38.5 & 5.4\% & 4.6k & 43.9 & 4.6\% & 10.5k \\
+GPQA, our prompt & 25.1 & 47.5\% & 28.0 & 17.6\% & 11.7k & 27.0 & 21.0\% & 20.4k \\
+IFEval & 53.1 & 0.6\% & 54.1 & 0.9\% & 0.6k & 61.8 & 1.8\% & 4.1k \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Finishing at the equal cap.} Table~\ref{tab:finish32} splits four MATH-500 runs at 32{,}768 tokens by Equation~\ref{eq:score}. Each kept every answer's text with its finish reason, at the evaluation's sampling and seed 0; the edit and thinking off are reruns of the benchmark runs, which kept only the marks. The pairs of Section~\ref{sec:control} match answer $k$ of a problem in one run with answer $k$ of the same problem in the other; the two are independent draws, so the pairing only matches problems, and the standard errors are clustered by problem (analysis/finish\_split.py).
+
+\begin{table}[h]
+\centering
+\caption{MATH-500 at 32{,}768 tokens, every text kept: score $S$, share of answers finished $f$, share of finished answers right $a$, and share cut but right $c$ (Equation~\ref{eq:score}), in percent, 2{,}000 answers each.}
+\label{tab:finish32}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & $S$ & $f$ & $a$ & $c$ \\
+\midrule
+Unedited, thinking on & 8.5 & 7.6 & 99.3 & 1.0 \\
+Unedited, thinking on, \wait\ at $-4$ at decoding & 38.8 & 40.2 & 94.9 & 0.7 \\
+Astra's edit, thinking on & 50.9 & 69.0 & 73.6 & 0.1 \\
+Unedited, thinking off & 49.4 & 87.3 & 56.4 & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Other settings.} On the development set, one sample each, the unedited model with thinking on scores 9.8 (91.8\% cut); at temperature 1.0, the card's thinking setting for text, 19.1 (81.2\% cut); with thinking off at 8{,}192 tokens, 49.2 (21.9\% cut); Astra's edit scores 52.7 (27.3\% cut). There thinking off and the edit could not be told apart ($+3.5$ for the edit, standard error 3.0), while the benchmarks separated them by 5.8 points on MATH-500 at that limit. The model card's own non-thinking setting for text (temperature 1.0, top-$p$ 1.0, presence penalty 2.0) scores 45.6 on MATH-500, $-4.6$ (1.3) against thinking off at the post's setting, and 49.2 on GSM8K, $-8.6$ (1.1); Astra's edit leads it by 5.6 (1.3) and 18.8 (1.1). Raising the presence penalty to 2.0 with thinking on, the card's own lever against repetition, gives the unedited model 12.1 on the development set (9.8 at 1.5), with 88.7\% of answers still cut. In the screens of Section~\ref{sec:control}, thinking on used each model's recommended thinking setting with presence penalty 1.5, and thinking off the post's non-thinking sampling; Qwen3.5-2B scores 67.2 with thinking on and 81.2 with it off, Qwen3-1.7B 90.6 and 79.7, and Qwen3-0.6B 80.5 and 62.5.
+
+\paragraph{Penalties with thinking on.} Each penalty was added to the evaluation's thinking-on sampling (temperature 0.6, top-$p$ 0.95, top-$k$ 20, presence penalty 1.5) on the development set, one answer each. A repetition penalty of 1.1 scores 25.8 (69.9\% cut), $+16.0$ (standard error 2.7) over the unedited model. At 1.2 it scores 0.0, and frequency penalties of 0.5 and 1.0 also score 0.0. Reading those answers shows why: on top of the presence penalty the model can no longer reuse digits and symbols, and its text turns into strings of brackets and letters, with no right box among them. vLLM's sampler has no ban on repeated $n$-grams, so that remedy was not run. By a rule fixed before the runs, the best setting went to MATH-500 if it scored 20 or more on the development set. Repetition 1.1 did, and scores 24.1 there.
+
+\paragraph{The loop closer.} It is replayed on stored answers of the unedited model, so up to the point where it fires it sees exactly what plain decoding wrote. The MATH-500 answers come from a rerun that kept every text, which scores 8.5 (8.4 before). While the reasoning is open the closer checks every 512 tokens. It fires when the last 40 non-empty lines hold 10 or fewer distinct lines, or when the last 200 characters occur three or more times in the last 6{,}000. It then cuts the reasoning at the loop's onset, by the rule of Section~\ref{sec:neurons}, and the model goes on under the thinking-on sampling until the kept text reaches 32{,}768 tokens; the tokens generated into the loop and then cut do not count against that limit. These thresholds were set before the development run and not changed.
+
+On the development set the closer fired on 230 of 256 answers, at a median of token 7{,}168, keeping 6{,}202 tokens of reasoning. Closing with \think\ alone scored 39.1 there, $-13.7$ (2.9) against Astra's edit. Of the 230 answers it closed, 87 finished, 80 of them right; in the other 143 the model began to reason again after the close, where the closer does not watch, and looped there. On MATH-500 that version scores 32.6, $-18.6$ (1.3). With the answer forced, the closer scores 54.3 on the development set, $+1.6$ (2.7) against the edit, and 49.4 on MATH-500, $-1.8$ (1.2), firing on 1{,}789 of 2{,}000 answers, 838 of them right.
+
+The forced answers often run on past the box until the kept text reaches the limit. Counting every generated token, the cut loop included, 1{,}065 of the 2{,}000 MATH-500 answers pass 32{,}768 tokens in the forced run, and 1{,}269 in the first version's. Grading at the brace that closes the forced box, a rescoring of the stored outputs rather than a separate run, changes 16 MATH-500 grades and none on the development set. It gives 48.8 on MATH-500, $-2.4$ (1.2) against the edit, which is just inside two standard errors, and $-1.4$ (1.4) against thinking off. Counted to the box, one MATH-500 answer passes 32{,}768 generated tokens, the one whose forced box never closes, and the mean is 8.8k tokens per answer, against 21.9k for the edit and 7.8k for thinking off. The result agrees with a design run described in Appendix~\ref{app:neurons}: closing stored answers at the loop's onset with \wait\ at $-4$ and an 8{,}192-token limit scored 59.4 on the development set.
+
+\paragraph{The loop closer with the decoding penalty.} The forced closer was replayed the same way on a rerun of the unedited model with $-4$ on the six spellings of \wait\ at decoding (38.8 on MATH-500, 59.9\% cut), keeping the same bias in its continuation; the thresholds and the forced text are unchanged. Its rule was fixed before it ran: within two standard errors of the stacked edit, the paper would say that decoding alone reaches the stacked edit's MATH-500 score; more than two below, that the weights add something it does not. It fired on 1{,}058 of the 2{,}000 answers, at a median of token 9{,}216, keeping 8{,}395 tokens of reasoning, and 365 of these are right at the box; 795 answers finished before it fired (757 right), and 147 reached the limit with no loop found (none right). Grading at the brace that closes the forced box changes 32 grades, from 57.4 to 56.1. Counted to the box, one answer passes 32{,}768 generated tokens, and the mean is 11.2k per answer. Against the forced closer without the bias, graded the same way, the bias adds 7.3 points (1.2).
+
+\paragraph{Answers stated in cut reasoning.} A reader collects every answer the reasoning states, in order: each box; each ``the answer is $X$'' and its kin (``answer: $X$'', ``the result is $X$'' and similar); and what follows the last ``='' on a line that opens with So, Thus, Therefore, Hence, Total or Final. Each is graded with the post's checker. On finished answers, where the final box is known, the last answer the reasoning states is the final box's answer in 19 of 21 for the unedited model on the development set, 111 of 172 for Astra's edit there, and 112 of 150 for the unedited model on MATH-500. Of the unedited model's 235 cut development answers, the grader credits 4; the last box anywhere in the text is right in 8, the last stated answer in 48 (20.4\%), the last stated before the loop's onset in 47, and one of the last ten distinct stated answers in 101 (43.0\%, a ceiling rather than a score). Of its 1{,}848 cut MATH-500 answers, the same counts are 19, 31, 346 (18.7\%), 351 and 720 (39.0\%). Grading the last stated answer of each cut answer would give the unedited model 27.0 on the development set and 24.9 on MATH-500.
+
+\FloatBarrier
+\section{The neurons in detail}\label{app:neurons}
+
+\paragraph{The Wait neuron on every set.} Table~\ref{tab:wait-all} gives it beside Astra's edit and the stacked edit. It improves on Astra's edit on five sets, all surviving the Holm correction; GPQA under our prompt falls just short, at 1.98 standard errors.
+
+\begin{table}[h]
+\centering
+\caption{The Wait neuron alone on every set, thinking on, 32{,}768 tokens. Differences paired by problem, in points (standard error); a dagger marks a difference that survives a Holm correction across the ten sets.}
+\label{tab:wait-all}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrll}
+\toprule
+ & Astra's edit & Wait neuron & stacked & Wait minus Astra & stacked minus Wait \\
+\midrule
+MATH-500 & 51.2 & 59.6 & 61.6 & $+8.4$ (1.0)$^\dagger$ & $+2.0$ (0.9) \\
+GSM8K & 68.0 & 71.5 & 70.7 & $+3.5$ (0.8)$^\dagger$ & $-0.8$ (0.8) \\
+AMC23 & 20.8 & 29.8 & 31.9 & $+9.1$ (2.2)$^\dagger$ & $+2.0$ (1.4) \\
+Minerva & 23.8 & 28.8 & 28.0 & $+5.0$ (1.2)$^\dagger$ & $-0.7$ (1.0) \\
+OlympiadBench & 21.4 & 28.6 & 28.3 & $+7.2$ (0.9)$^\dagger$ & $-0.4$ (0.7) \\
+AIME 24 & 0.4 & 1.7 & 1.0 & $+1.2$ (1.3) & $-0.6$ (1.0) \\
+AIME 25 & 1.7 & 4.2 & 4.8 & $+2.5$ (1.4) & $+0.6$ (0.7) \\
+MMLU-Pro & 43.9 & 45.1 & 44.1 & $+1.2$ (1.4) & $-1.0$ (1.3) \\
+GPQA, our prompt & 27.0 & 30.7 & 31.1 & $+3.7$ (1.8) & $+0.4$ (1.8) \\
+IFEval & 61.8 & 60.5 & 61.0 & $-1.3$ (1.5) & $+0.5$ (1.6) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Finishing and accuracy on the development set.} Table~\ref{tab:finish-split} pairs each neuron edit against Astra's edit on the problems both finish, and counts the problems only one of them finishes. Where both finish, the Wait neuron and the stacked edit change little; on finishing they win, 46 and 43 problems against 10 and 8. On the 186 problems Astra's edit finished, it gets 135 right and the stacked edit 137, with about a third fewer tokens (14.6k down to 9.2k); on the 70 it did not, they get 0 and 24. Figure~\ref{fig:tokens} shows where the development answers end. Astra's own final check found the same on 1{,}152 held-out practice problems: 576 of its 579 rescues had been cut at the limit.
+
+\begin{table}[h]
+\centering
+\caption{Development set, one sample per problem: accuracy on the problems both models finish, paired, and the problems only one of them finishes, with how many of those are right.}
+\label{tab:finish-split}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrll}
+\toprule
+ & & \multicolumn{3}{c}{problems both finish} & \multicolumn{2}{c}{only one finishes (right)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}
+first & second & count & right, first / second & difference (se) & first & second \\
+\midrule
+Astra's edit & Wait neuron & 176 & 75.6\% / 79.5\% & $+4.0$ (2.5) & 10 (2) & 46 (23) \\
+Astra's edit & stacked & 178 & 74.7\% / 77.0\% & $+2.2$ (2.8) & 8 (2) & 43 (24) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=6pt, width=0.9\textwidth, height=0.36\textwidth,
+  ymin=0, ymax=100, xmin=0.4, xmax=9.6,
+  xtick={1,...,9}, xticklabels={4k,8k,12k,16k,20k,24k,28k,32k,cut},
+  xlabel={tokens per answer, by bins of 4{,}096 labelled with their upper edge},
+  ylabel={answers (\%)},
+  axis lines=left, tick align=outside, tick style={black!60},
+  label style={font=\small}, tick label style={font=\small},
+  legend style={draw=none, font=\small, at={(0.03,0.97)}, anchor=north west}, legend cell align=left,
+  legend image code/.code={\draw[#1] (0cm,-0.08cm) rectangle (0.28cm,0.14cm); \path (0.4cm,0cm);},
+]
+\addplot[fill=white, draw=black] table[x=x, y=unedited] {figures/tokens.dat};
+\addlegendentry{unedited}
+\addplot[fill=black!40, draw=black] table[x=x, y=astra] {figures/tokens.dat};
+\addlegendentry{Astra's edit}
+\addplot[fill=black, draw=black] table[x=x, y=stacked] {figures/tokens.dat};
+\addlegendentry{stacked edit}
+\end{axis}
+\end{tikzpicture}
+\caption{Where the 256 development answers end, one answer per problem; the stacked edit is the final build. The unedited model reaches the limit on 91.8\% of answers, Astra's edit on 27.3\% and the stacked edit on 13.7\%. 59.8\% of the stacked edit's answers end within 12{,}288 tokens, against 30.5\% for Astra's edit.}
+\label{fig:tokens}
+\end{figure}
+
+\paragraph{The exit neuron, measured.} Each stored answer of the stacked edit was retokenised with its prompt and read through the stacked edit (analysis/exit\_neuron\_readout.py). At every generated token the script records the exit neuron's two readings and its activation, rebuilds its output from the edited weights, subtracts that output from the final hidden state, and takes the change in the \think\ score through the full final norm. Because the neuron is in the last layer, this equals a second pass over the same tokens with its output set to zero. It is not a replay of the original sampling, and it zeroes the new neuron rather than restoring the one it replaced; the replaced neurons' own effect, estimated at the same states, is below 0.02 on the \think\ and \wait\ scores at 99\% of tokens.
+
+Tokens are sorted into groups. Reasoning outside a labelled loop: reasoning of answers that closed it, more than 300 characters before the close, and the start of answers that never closed, more than 300 characters before their loop's onset by the rule of Section~\ref{sec:neurons}. Labelled loop: those answers' tokens more than 300 characters past the onset. Just before \think: every position immediately before the model wrote \think, 1{,}535 first closes and 46 repeats. After the close: everything after the first close. The groups are not a partition.
+
+Table~\ref{tab:exit} gives the numbers. The fixed-denominator push agrees with the exact one to within 2\% in median ratio over tokens whose push is larger than 1 in size, in every group and source except the positions just before \think, where it runs 4 to 7\% high (13 to 35 tokens per source); this is a median and does not bound every token. The Wait neuron's push on \wait\ lies between $-5$ and $-3$ at 94.6\% of all tokens. A push above $+4$ came just before the first close in 68 of the 1{,}535 answers that closed, 32 of them above $+8$.
+
+By source, 1{,}082 of the 1{,}578 answers are IFEval, 256 are development answers and 120 each come from MATH-500 and GSM8K, so the pooled groups weigh IFEval most. The pattern is the same in each source. In the reasoning of answers that closed it, the push passes $+4$ at fewer than 0.01\% of tokens in every source. In the labelled loops it falls below $-4$ at 0.3\% of tokens on the development set, 2.4\% of the 51{,}913 labelled-loop tokens on MATH-500, none on GSM8K and 2.7\% on IFEval, and rises above $+4$ at 0.01\% or less. A push above $+8$ comes at 5.1\%, 6.2\%, 7.9\% and 0.5\% of real closes in the four sources.
+
+\begin{table}[h]
+\centering
+\caption{The exit neuron's exact change to the \think\ score, by group, over 1{,}578 answers and 9.5 million tokens. The groups are defined in the text and are not a partition.}
+\label{tab:exit}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrcrrr}
+\toprule
+situation & tokens & percentiles 1, 50, 99 & above $+4$ & below $-4$ & stuck above 0.5 \\
+\midrule
+reasoning outside a loop & 7{,}644{,}356 & $-0.09$ / $0.00$ / $0.00$ & 0.002\% & 0.006\% & 0.03\% \\
+labelled loop & 543{,}573 & $-9.24$ / $-0.01$ / $1.14$ & 0.002\% & 1.94\% & 7.42\% \\
+just before \think & 1{,}581 & $-0.08$ / $0.00$ / $11.10$ & 4.93\% & 0\% & 5.31\% \\
+after the close & 1{,}120{,}511 & $-0.08$ / $0.00$ / $0.59$ & 0.050\% & 0.058\% & 0.15\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The constant exit on IFEval.} Its median reasoning, up to the first close, is 1{,}200 characters, against 8{,}100 for the stacked edit. Of its 1{,}082 answers, 171 close the reasoning more than once and 53 end with nothing after the last close. The constant and gated exits differ only in the exit neuron, which pushes $+8$ everywhere in one and $+16$ on stuck lines inside the reasoning in the other. At $+16$ everywhere, the median IFEval answer holds 32{,}741 closing tokens; 470 of its 1{,}082 answers stop before the limit, and 1{,}999 of 2{,}000 MATH-500 answers do not. On practice, the constant push looked level with the stacked edit (59.4 against 62.9, standard error 2.8), which shows what a difference under two standard errors on 256 problems can hide.
+
+\paragraph{Other designs tried.} Closing stored answers of the unedited model at the loop's onset, with \wait\ at $-4$ and an 8{,}192-token limit, scored 59.4 on the development set, where fixed closes after 1{,}000 or 2{,}000 tokens scored 29 and 31 against our prediction of 55 to 75. On the stacked edit, neurons meant to close the reasoning after 8{,}000 or 12{,}000 tokens scored 21.5 and 34.8; they fired at any length, for a reason we did not find. On the unedited model a near ban of $-100$ on \wait\ scored about the same on practice as $-4$ (43.8 against 42.6). The first stacked build's detector had been fitted on math text only, and on IFEval it fired on the word ``Thinking'' at the start of other kinds of answer; that build scored 47.8 there, 14 points below Astra's edit, and refitting the detector with every position of our general prompts as negatives brought IFEval to 61.0. On practice the exit neuron without the Wait neuron scored 53.9 against Astra's 52.7. Two neurons built the same way on the unedited model, with the detector refit on its own text, score 54.7 on practice, $+2.0$ over Astra's edit (standard error 2.8). The answers still cut under the stacked edit are no longer \wait\ loops but numeric searches, counting runs and strings of digits, which the detector was not built for.
+
+\paragraph{Practice results.} Table~\ref{tab:practice} gives the development-set runs behind these choices. ``Decoding'' means a logit bias applied by the sampler with no change to the weights; ``stored text'' rows continue stored answers.
+
+\begin{table}[h]
+\centering
+\caption{Development set, one sample per problem; ``minus Astra'' is paired, in points (standard error).}
+\label{tab:practice}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrl}
+\toprule
+edit or setting & score & MATH & GSM8K & cut & minus Astra (se) \\
+\midrule
+Astra's edit & 52.7 & 47.9 & 67.2 & 27.3\% & \\
+decoding: \wait\ $-4$, unedited & 42.6 & 39.6 & 51.6 & 54.7\% & $-10.2$ (3.0) \\
+decoding: \wait\ $-4$, \think\ $+8$, unedited & 58.6 & 55.7 & 67.2 & 23.0\% & $+5.9$ (2.8) \\
+stored text: exit at loop onset, unedited$^{a}$ & 59.4 & 54.7 & 73.4 & 28.9\%$^{b}$ & $+6.6$ (2.6) \\
+decoding: \wait\ $-4$ on Astra's edit & 62.1 & 59.9 & 68.8 & 18.0\% & $+9.4$ (2.7) \\
+Wait neuron alone, real weights, on Astra's edit & 63.7 & 60.4 & 73.4 & 13.3\% & $+10.9$ (2.5) \\
+decoding: \wait\ $-4$, \think\ $+8$ on Astra's edit & 60.2 & 58.9 & 64.1 & 5.1\% & $+7.4$ (3.2) \\
+2 steady neurons, same push, on Astra's edit & 59.4 & 54.2 & 75.0 & 0.4\% & $+6.6$ (3.0) \\
+two neurons, unedited model, first detector & 58.2 & 56.8 & 62.5 & 26\% & $+5.5$ (2.9) \\
+two neurons, unedited model, final detector & 54.7 & 51.0 & 65.6 & 34.0\% & $+2.0$ (2.8) \\
+two neurons on Astra's edit, first build & 62.9 & 59.9 & 71.9 & 14.8\% & $+10.2$ (2.6) \\
+two neurons on Astra's edit, final build & 62.9 & 60.9 & 68.8 & 13.7\% & $+10.2$ (2.7) \\
+\bottomrule
+\multicolumn{6}{p{0.9\textwidth}}{\footnotesize $^{a}$ The 140 answers cut under \wait\ $-4$ alone are cut where their loop starts, \think\ is added, and the model continues with \wait\ $-4$; the other 116 problems keep their answers. $^{b}$ At its own 8{,}192-token limit.}
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{The benchmarks in full, and the close sets}\label{app:close}
+
+Table~\ref{tab:benchmarks-full} gives every benchmark with every model compared in the main text.
+
+\begin{table}[h]
+\centering
+\caption{All ten benchmark sets in full, with the post's numbers, the Wait neuron alone and the program of Section~\ref{sec:editor}; thinking on and 32{,}768 tokens unless stated, the post's samples per problem. ``Off'' is the unedited model with thinking off at 32{,}768 tokens; ``Wait'' is Astra's edit with the Wait neuron alone; the editor is the program of Section~\ref{sec:editor}. Differences are paired by problem, in points (standard error); a dagger marks a difference that survives a Holm correction across the ten sets. GPQA under our prompt is the first draw. The post's columns come from its released per-problem logs; its page reports fewer sets and no AIME.}
+\label{tab:benchmarks-full}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrll}
+\toprule
+ & post & \multicolumn{5}{c}{ours} & \multicolumn{2}{c}{differences (se)} \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-7}\cmidrule(lr){8-9}
+ & Astra & Astra & off & Wait & stacked & editor & stacked $-$ Astra & stacked $-$ Wait \\
+\midrule
+MATH-500 & 48.1 & 51.2 & 50.2 & 59.6 & 61.6 & 56.8 & $+10.4$ (1.0)$^\dagger$ & $+2.0$ (0.9) \\
+GSM8K & 67.1 & 68.0 & 57.8 & 71.5 & 70.7 & 66.1 & $+2.7$ (0.8)$^\dagger$ & $-0.8$ (0.8) \\
+AMC23 & 23.4 & 20.8 & 23.0 & 29.8 & 31.9 & 24.8 & $+11.1$ (2.4)$^\dagger$ & $+2.0$ (1.4) \\
+Minerva & 25.4 & 23.8 & 20.7 & 28.8 & 28.0 & 25.1 & $+4.2$ (1.2)$^\dagger$ & $-0.7$ (1.0) \\
+OlympiadBench & 21.8 & 21.4 & 21.4 & 28.6 & 28.3 & 24.7 & $+6.9$ (0.8)$^\dagger$ & $-0.4$ (0.7) \\
+AIME 24 & 0.6 & 0.4 & 2.5 & 1.7 & 1.0 & 2.9 & $+0.6$ (0.5) & $-0.6$ (1.0) \\
+AIME 25 & 2.3 & 1.7 & 1.7 & 4.2 & 4.8 & 3.5 & $+3.1$ (1.8) & $+0.6$ (0.7) \\
+MMLU-Pro & 45.5 & 43.9 & 38.5 & 45.1 & 44.1 & 42.3 & $+0.2$ (1.4) & $-1.0$ (1.3) \\
+GPQA, official format & 36.6 & 34.5 & & & 34.7 & & $+0.3$ (2.0) & \\
+GPQA, our prompt & & 27.0 & 28.0 & 30.7 & 31.1 & 28.0 & $+4.0$ (2.0) & $+0.4$ (1.8) \\
+IFEval & 62.3 & 61.8 & 54.1 & 60.5 & 61.0 & 64.8 & $-0.8$ (1.5) & $+0.5$ (1.6) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two AIME sets have 30 problems each and too few right answers to call, and GPQA under our prompt sat on the line. Because these three were close, we drew more samples, which raises the chance of a false win; to limit that, we fixed a rule before drawing any. We would rerun the same protocol at a new seed, to four times the samples in all (16 per GPQA question, 64 per AIME problem). The pooled paired difference would count as a win only past two standard errors, and no further samples would be drawn whatever the result (Table~\ref{tab:second-draw}). AIME 25 passes at 2.01, the narrowest margin the rule allows; a $t$-test on 30 problems would ask for 2.05, and the Holm correction fails it, so we count it as suggestive. AIME 24 falls short at 1.45 and GPQA at 1.90, and the new seed alone gives GPQA $+1.4$ (1.2), so the first draw's $+4.0$ sat near the top of its noise. Table~\ref{tab:benchmarks} keeps the first samples so that its columns stay comparable. Figure~\ref{fig:differences} draws the first draw's differences.
+
+\begin{table}[h]
+\centering
+\caption{The second draw for the three close sets. Samples are per problem over both draws; the scores and the pooled difference use both draws, and the last column the new seed alone. Differences are the stacked edit minus Astra's edit, paired, in points (standard error). Each standard error is estimated from the spread of per-problem differences over the problems; AIME 25's pooled one is larger than the new seed's because the first draw's differences were more spread (standard error 1.8 on 16 samples).}
+\label{tab:second-draw}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrll}
+\toprule
+set & problems & samples & Astra & stacked & pooled difference (se) & new seed alone (se) \\
+\midrule
+GPQA, our prompt & 198 & 16 & 28.5 & 30.6 & $+2.1$ (1.1) & $+1.4$ (1.2) \\
+AIME 24 & 30 & 64 & 0.5 & 1.4 & $+0.9$ (0.6) & $+1.0$ (0.7) \\
+AIME 25 & 30 & 64 & 1.6 & 3.8 & $+2.2$ (1.1) & $+1.9$ (0.9) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.75\textwidth, height=0.5\textwidth,
+  xmin=-15, xmax=17, ymin=0.4, ymax=10.6,
+  ytick={1,...,10}, yticklabels from table={figures/differences.dat}{set},
+  xlabel={difference from Astra's edit (points), paired by problem, with bars of two standard errors},
+  axis x line=bottom, axis y line=left, y axis line style={draw=none}, ytick style={draw=none},
+  tick align=outside, xtick style={black!60}, xmajorgrids, grid style={black!12},
+  label style={font=\small}, tick label style={font=\small},
+  legend style={draw=none, font=\small, at={(0.5,1.02)}, anchor=south, /tikz/every even column/.append style={column sep=12pt}}, legend columns=2, legend cell align=left,
+]
+\draw[black!55] (axis cs:0,0.4) -- (axis cs:0,10.6);
+\addplot[only marks, mark=*, mark size=2pt, black,
+  error bars/.cd, x dir=both, x explicit, error bar style={black}]
+  table[x=stacked, y expr=\thisrow{y}+0.17, x error expr=2*\thisrow{stacked_se}] {figures/differences.dat};
+\addlegendentry{stacked edit}
+\addplot[only marks, mark=o, mark size=2pt, black,
+  error bars/.cd, x dir=both, x explicit, error bar style={black!55}]
+  table[x=off32k, y expr=\thisrow{y}-0.17, x error expr=2*\thisrow{off32k_se}] {figures/differences.dat};
+\addlegendentry{thinking off, no edit}
+\end{axis}
+\end{tikzpicture}
+\caption{Each set's paired difference from Astra's edit in our pipeline, from the first set of samples, with bars of two standard errors. Filled: the stacked edit. Open: the unedited model with thinking off at 32{,}768 tokens. Filled points clear zero on five math sets and, by 0.1, on GPQA under our prompt. Open points sit on zero for MATH-500 and below it on GSM8K, Minerva, MMLU-Pro and IFEval.}
+\label{fig:differences}
+\end{figure}
+
+\FloatBarrier
+\section{The editor's rounds, and its other second model}\label{app:editor}
+
+On Qwen3.5-0.8B, after the repair, the program ranked layer 21 third (0.25) after layers 19 and 15. Table~\ref{tab:editor} gives its rounds. The guard that rejected the constant push in round 3 is a check on general prompts: under that push, general reasoning fell to a third of its length and 4.5\% of answers came out empty, the failure the constant exit shows on IFEval, caught before any benchmark ran. The program reached its final model at its 11th call and stopped after 23. A random direction at the same layers, neurons and strength scores 7.4 on practice, against 34.4 for the direction the program found.
+
+\begin{table}[h]
+\centering
+\caption{The editor's rounds on Qwen3.5-0.8B. ``Practice'' is the development set, one sample per problem. In the program's own run the unedited model scores 10.9 there, against 9.8 in our other runs at the same seeds; a long answer drifts once a single token differs, most likely from batching. The two kept rounds each gained exactly 60 problems, so both read $+23.4$.}
+\label{tab:editor}
+\small
+\begin{tabular}{lp{6.6cm}rp{3.3cm}}
+\toprule
+round & change tried & practice & decision \\
+\midrule
+start & unedited model & 10.9 & \\
+1 & reverse the direction at layers 19 and 15, 64 neurons each, strength 6 & 34.4 & kept ($+23.4$, se 3.1) \\
+2 & direction at layers 15 and 22, strength 6; layer 15 led the new read only because of its own round-1 change & 5.9 & rejected \\
+2 & one steady neuron against \wait & 57.8 & kept ($+23.4$, se 3.1) \\
+3 & one steady neuron against ``Let'' & 57.8 & rejected, no gain \\
+3 & constant push on \think & 57.0 & rejected by the guard \\
+3 & direction at layers 22 and 18, strength 6, then 3 & 49.2, 61.3 & rejected, $+3.5$ (se 2.7) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We froze the code and ran it on DeepSeek-R1-Distill-Qwen-1.5B with that model's own sampling, on 256 AIME and MATH level-5 practice problems. Beforehand we wrote down four predictions, each with the probability we gave it: under 3\% of its answers would run out (0.15); the word opening its loops would be \wait\ (0.5); the program would keep at least one change (0.4); and a kept change would hold on a check set (0.25). The model scores 53.1, runs out on 6.6\% of answers, and gets 40.2\% wrong. Its loops opened with ``When'', and nothing was kept (Table~\ref{tab:r1}). The authors' Gemma follow-up reached the same place with Astra itself: on a model that rarely loops, no edit moved MATH-500 by more than about a point \cite{sparks}. On Qwen3.5-0.8B the program's gated exit was dropped because the detector's scores overlapped.
+
+\begin{table}[h]
+\centering
+\caption{The frozen editor on DeepSeek-R1-Distill-Qwen-1.5B, one sample per problem.}
+\label{tab:r1}
+\small
+\begin{tabular}{p{6.2cm}rp{5.2cm}}
+\toprule
+change tried & practice & decision \\
+\midrule
+direction at layers 22 and 26, strength 6, then 3 & 55.1, 55.9 & rejected: $+2.0$ and $+2.7$, se about 3 \\
+random direction, same neurons & 53.9 & control \\
+one steady neuron against ``When'' & 55.9 & rejected \\
+constant push on \think & 53.5 & rejected \\
+gated exit & 56.2 & rejected: $+3.1$ (se 2.6); answers both cut and wrong fell to 2.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On Qwen3.5-2B the program used that model's screening sampling (temperature 1.0, top-$p$ 0.95, top-$k$ 20, presence penalty 1.5), searched on the 256 development problems, scored the 256 check problems once at the end, and stopped after 20 calls. Its stuck detector was unusable in both rounds: the repeating lines' scores overlapped those of other text (a median of 0.77 against a 99.9th percentile of 0.98 for other text in round 1), so no gated exit was tried. Table~\ref{tab:transfer-rounds} gives its rounds. In the program's own run the unedited model scores 69.1 on the development problems, against 67.2 in the screen at the same seeds; as on Qwen3.5-0.8B, a long answer drifts once a single token differs.
+
+\begin{table}[h]
+\centering
+\caption{The frozen editor's rounds on Qwen3.5-2B. ``Search'' is the development set, one answer per problem; gains are paired against the round's starting model, in points (standard error). The unedited model's 69.1 here and on the check problems (Table~\ref{tab:transfer}) are separate runs on separate problems; the model screen's 67.2 on these same search problems (Appendix~\ref{app:off}) is a third run at the same sampling. Each score that recurs elsewhere in the paper (69.1, 81.2, 83.2) belongs to a different file, on different problems or a different setting.}
+\label{tab:transfer-rounds}
+\small
+\begin{tabular}{lp{6.6cm}rp{3.3cm}}
+\toprule
+round & change tried & search & decision \\
+\midrule
+start & unedited model & 69.1 & \\
+1 & reverse the direction at layers 19 and 15, 64 neurons each, strength 6, then 3 & 63.7, 69.9 & rejected: $-5.5$ (2.5), $+0.8$ (2.4) \\
+1 & one steady neuron against \wait & 83.2 & kept: $+14.1$ (2.4) \\
+2 & one steady neuron against ``So'' & 82.0 & rejected: $-1.2$ (2.0) \\
+2 & constant push on \think & 85.9 & rejected: $+2.7$ (2.2) \\
+2 & direction at layers 22 and 21, strength 6, then 3 & 82.4, 85.2 & rejected: $-0.8$ (1.8), $+2.0$ (1.7) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{The end of an answer}\label{app:end}
+
+Part of the reason the stacked edit cannot be told apart from Astra's edit on IFEval is answers that stop before their last required part. This search looked for an edit that fixes that without costing math, on two sets no edit had seen: 1{,}024 fresh practice problems (768 MATH, 256 GSM8K, one sample each, about 1.2 points of standard error on a difference) and a sealed set of 108 general prompts of our own, nine kinds of instruction across twelve topics, each with a checker and written in new wording, sampled four times with standard errors clustered on the prompt. The rule was fixed before most practice scores came in: keep only edits no more than 1.5 points below the stacked edit on practice, take the best of those on the sealed set, and send it to the benchmarks only if it beat the stacked edit there by two standard errors. Because the rule chooses on it, the sealed set is a validation set and cannot serve as a final test. No edit qualified (Table~\ref{tab:search}), so the stacked edit stayed.
+
+\begin{table}[h]
+\centering
+\caption{Every edit of the selection-rule search, against the stacked edit, in points (standard error).}
+\label{tab:search}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrlrl}
+\toprule
+edit & practice & minus stacked & sealed & minus stacked \\
+\midrule
+Astra's edit alone & & & 69.7 & $-1.9$ (2.1) \\
+stacked & 63.9 & & 71.5 & \\
+Astra's edit and the Wait neuron alone & 65.4 & $+1.6$ (1.1) & 71.1 & $-0.5$ (2.0) \\
+stacked, Astra's layer 19 taken back & 60.2 & $-3.7$ (1.3) & 75.0 & $+3.5$ (2.0) \\
+stacked, Astra's layer 15 taken back & 61.3 & $-2.5$ (1.2) & 78.7 & $+7.2$ (1.9) \\
+stacked, Astra's edit at half strength & & & 76.4 & $+4.9$ (2.0) \\
+two neurons on the editor's directions & 57.4 & $-6.4$ (1.3) & 76.9 & $+5.3$ (1.8) \\
+stacked, end-of-turn token $-3$ at decoding & & & 75.5 & $+3.9$ (1.3) \\
+stacked, end tokens $-3$ inside the Wait neuron & & & 75.5 & $+3.9$ (1.5) \\
+one neuron: \wait\ $-4$, end tokens $-3$ & 61.9 & $-2.0$ (1.1) & 76.2 & $+4.6$ (1.8) \\
+stacked, right-versus-wrong direction removed & 63.4 & $-0.5$ (1.2) & 72.0 & $+0.5$ (2.1) \\
+stacked and the gated end hold & 63.9 & $+0.0$ (1.2) & 73.8 & $+2.3$ (1.9) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every edit that raised the sealed set by more than 3 points and was run on practice lost on practice. Read as ``no more than 1.5 points below the stacked edit'', as applied, three edits qualify: the Wait neuron alone, the right-versus-wrong removal and the gated end hold; read as ``within 1.5 either way'', it drops the first and changes nothing. The best of them on the sealed set, the end hold, gains 2.3 with standard error 1.9, under the bar.
+
+The search measured the trade-off that holds IFEval level. The one-neuron edit drops the exit neuron and, inside the Wait neuron's output, lowers by 3 the end-of-turn and end-of-text tokens. Against the Wait neuron alone, which differs only in this push, it lost 95 practice problems and gained 59; of the 95 losses, 35 ran out of tokens. Answers cut after the reasoning had closed rose from 42 to 73, and those among them that had already written a boxed answer from 2 to 23. The push that makes plain answers reach their last required part makes math answers write their box and keep going.
+
+The switch, a third neuron that holds the end tokens down by 3 only in plain-text answers, reads a detector fitted on answer text from our general prompts against answer text from math and multiple-choice problems. On held-out rows every plain-text row sits above its threshold (median 1.01 against $-0.50$), and 99\% of math and multiple-choice rows sit below it (99.7\% of math rows, 93\% of multiple-choice rows). It keeps math level, 63.9 on practice ($+0.0$, 1.2), with answers cut after a box down from 3 to 1, but gains only $+2.3$ (1.9) on the sealed set. Run on IFEval itself, outside the rule, it scores 63.8, $+1.9$ over Astra's edit (1.5) and $+2.8$ over the stacked edit (1.6), and runs out of tokens on 6.2\% of answers against 1.6\% for the stacked edit; we did not examine why.
+
+The one-neuron edit went to the benchmarks before its practice score was in, with the rule that the run would be discarded if practice fell more than 1.5 below the stacked edit. Practice fell 2.0 below, and four of the run's six math shards were stopped; they were later restarted to complete the record, and Table~\ref{tab:one-neuron} gives the complete run. Against Astra's edit it is $+3.0$ (1.5) on IFEval, $+1.4$ (1.4) on MMLU-Pro and $+1.3$ (2.0) on GPQA under our prompt. Two of its ten differences from the stacked edit pass two standard errors, IFEval up and MATH-500 down, as its design and practice score pointed to. An OlympiadBench gain seen on half of its problems ($+3.0$, 1.0) did not survive the full set ($+0.4$, 0.7).
+
+\begin{table}[h]
+\centering
+\caption{The discarded one-neuron edit against the stacked edit, in points (standard error).}
+\label{tab:one-neuron}
+\begin{tabular}{lrrrl}
+\toprule
+benchmark & problems scored & stacked & one-neuron & difference (se) \\
+\midrule
+IFEval & all 541 & 61.0 & 64.9 & $+3.9$ (1.6) \\
+MMLU-Pro & all 1{,}000 & 44.1 & 45.3 & $+1.2$ (1.3) \\
+GPQA, our prompt & all 198 & 31.1 & 28.3 & $-2.8$ (1.9) \\
+MATH-500 & all 500 & 61.6 & 59.4 & $-2.3$ (1.0) \\
+GSM8K & all 1{,}319 & 70.7 & 71.1 & $+0.4$ (0.8) \\
+Minerva & all 272 & 28.0 & 26.8 & $-1.2$ (1.1) \\
+OlympiadBench & all 674 & 28.3 & 28.6 & $+0.4$ (0.7) \\
+AMC23 & all 40 & 31.9 & 31.2 & $-0.6$ (1.7) \\
+AIME 24 & all 30 & 1.0 & 1.0 & $+0.0$ (0.5) \\
+AIME 25 & all 30 & 4.8 & 4.4 & $-0.4$ (0.7) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Wrong answers in detail}\label{app:wrong}
+
+\paragraph{The read.} It is a ridge regression on the hidden state at the last token before \think, with the layer and its regularisation chosen inside each training fold; layers 15 to 17 were chosen in every fold, and an independently written logistic regression gives the same AUROC. The 95\% intervals come from 2{,}000 resamples of the problems with each answer's out-of-fold score held fixed; they do not cover refitting the read or its choice of layer. The baseline from the problem's level and subject was added after the rules were written; it can only make the read look weaker. An independent check with a different text model, which adds how repetitive the reasoning is, reached 0.85.
+
+\paragraph{Continuing.} Continuing every finished answer costs 1.1 points (standard error 0.6). The first continuation run allowed 8{,}192 new tokens; the 82 continuations that used them all while the whole answer was still under 32{,}768 tokens were carried on with up to 24{,}576 more, and the numbers in Section~\ref{sec:limits} are after that. Neither allowance subtracted the reasoning already written, so 55 of the 856 continuations generated past 32{,}768 tokens in all. The scoring counts those as cut, which also discards any box written before the limit. Truncating every continuation where the whole answer reaches 32{,}768 tokens and grading it as the evaluation does, as a run capped there would have ended, leaves the 12 repaired answers unchanged and loses 22 right answers instead of 23, so continuing every answer costs 1.0 points instead of 1.1 (analysis/continuation\_budget.py). After the forced ``Wait,'' 849 of the 856 continuations closed the reasoning again, after 251, 1{,}171 and 4{,}542 tokens at the 10th, 50th and 90th percentiles.
+
+\paragraph{A direction instead of more thinking.} A first route at wrong answers removed a direction read from right and wrong answers to the same problem, at layers 21 and 22. It did nothing: 63.4 on practice ($-0.5$, standard error 1.2) and 72.0 on the sealed set ($+0.5$, 2.1). It looked weak beforehand: the distance between the mean hidden states of wrong and right answers at layer 22 is 0.35, against 3.2 between repeating and working lines in the unedited model.
+
+\paragraph{What the wrong answers get wrong.} Two readers labelled 50 of the wrong answers by the first step where the work departs from a correct path. The readers are separate instances of one language-model agent, each given the problem, the reference solution and the end of each answer; they are not human annotators, and their labels describe the errors and are not a validated taxonomy. They agree on 43 of the 50 (Cohen's kappa 0.82). About a third answer a different question from the one asked. Between 7 and 10 use a method that cannot work, 9 slip on the way, and between 7 and 9 box a value their own reasoning does not reach. Four are not mathematical errors: 1 was misread by the grader and 3 state the right answer without the box the grader reads.
+
+\FloatBarrier
+\end{document}
